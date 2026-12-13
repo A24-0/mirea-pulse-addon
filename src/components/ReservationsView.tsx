@@ -15,6 +15,7 @@ import {
 import { EquipmentItem, ReservationBooking } from '../types';
 
 interface ReservationsViewProps {
+  isMobile?: boolean;
   onBack: () => void;
   onOpenLocationOnMap: () => void;
 }
@@ -103,13 +104,14 @@ const EQUIPMENT_SEED: EquipmentItem[] = [
 const LS_BOOKINGS_KEY = 'new_pulse_bookings_v1';
 
 export const ReservationsView: React.FC<ReservationsViewProps> = ({
+  isMobile = false,
   onBack,
   onOpenLocationOnMap,
 }) => {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<'catalog' | 'my'>('catalog');
   const [selectedEq, setSelectedEq] = useState<EquipmentItem | null>(null);
-  const [bookDate, setBookDate] = useState('2026-12-14');
+  const [bookDate, setBookDate] = useState('2026-12-15');
   const [bookSlot, setBookSlot] = useState('12:40 – 14:10');
   const [bookings, setBookings] = useState<ReservationBooking[]>(() => {
     try {
@@ -174,7 +176,7 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
 
   return (
     <>
-      <div className="pulse-card">
+      <div className={isMobile ? 'm-page-pad' : 'pulse-card'}>
         <div className="pulse-card-header" style={{ marginBottom: 16, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button
@@ -185,39 +187,71 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
             >
               <ArrowLeftOutlined />
             </button>
-            <h1 className="pulse-page-title">
+            <h1 className={isMobile ? 'm-page-title' : 'pulse-page-title'}>
               {tab === 'my' ? 'Мои бронирования' : 'Проектная зона'}
             </h1>
             {tab === 'catalog' && <span className="lesson-pair-pill">В-78</span>}
           </div>
 
           <div className="pulse-header-actions">
-            <button type="button" className="pulse-btn" onClick={onOpenLocationOnMap}>
-              <EnvironmentOutlined />
-              <span>Расположение</span>
-            </button>
-            <button
-              type="button"
-              className={`pulse-btn ${tab === 'my' ? 'is-selected-btn' : ''}`}
-              onClick={() => setTab((t) => (t === 'my' ? 'catalog' : 'my'))}
-            >
-              <UnorderedListOutlined />
-              <span>Мои бронирования{bookings.length > 0 ? ` (${bookings.length})` : ''}</span>
-            </button>
-            <button
-              type="button"
-              className="pulse-btn pulse-btn-icon"
-              title="Режим работы: Пн–Сб 09:00–20:00"
-              aria-label="Дополнительно"
-            >
-              <MoreOutlined />
-            </button>
+            {isMobile ? (
+              <>
+                <button
+                  type="button"
+                  className="pulse-btn pulse-btn-icon"
+                  onClick={onOpenLocationOnMap}
+                  title="Расположение"
+                  aria-label="Расположение"
+                >
+                  <EnvironmentOutlined />
+                </button>
+                <button
+                  type="button"
+                  className={`pulse-btn pulse-btn-icon ${tab === 'my' ? 'is-selected-btn' : ''}`}
+                  onClick={() => setTab((t) => (t === 'my' ? 'catalog' : 'my'))}
+                  title="Мои бронирования"
+                  aria-label="Мои бронирования"
+                >
+                  <UnorderedListOutlined />
+                </button>
+                <button
+                  type="button"
+                  className="pulse-btn pulse-btn-icon"
+                  title="Режим работы: Пн–Сб 09:00–20:00"
+                  aria-label="Дополнительно"
+                >
+                  <MoreOutlined />
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="pulse-btn" onClick={onOpenLocationOnMap}>
+                  <EnvironmentOutlined />
+                  <span>Расположение</span>
+                </button>
+                <button
+                  type="button"
+                  className={`pulse-btn ${tab === 'my' ? 'is-selected-btn' : ''}`}
+                  onClick={() => setTab((t) => (t === 'my' ? 'catalog' : 'my'))}
+                >
+                  <UnorderedListOutlined />
+                  <span>Мои бронирования{bookings.length > 0 ? ` (${bookings.length})` : ''}</span>
+                </button>
+                <button
+                  type="button"
+                  className="pulse-btn pulse-btn-icon"
+                  title="Режим работы: Пн–Сб 09:00–20:00"
+                  aria-label="Дополнительно"
+                >
+                  <MoreOutlined />
+                </button>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Yellow working-hours banner */}
         <div className="pulse-alert-warning" role="status">
-          Сегодня проектная зона не работает
+          Сегодня проектная зона работает с 10:00 до 19:00
         </div>
 
         {tab === 'my' ? (
@@ -231,7 +265,13 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
                 <div key={b.id} className="acs-event-row">
                   <div>
                     <div style={{ fontWeight: 500 }}>{b.equipmentTitle}</div>
-                    <div style={{ fontSize: 12, color: 'var(--ant-color-text-tertiary)', marginTop: 4 }}>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: 'var(--ant-color-text-tertiary)',
+                        marginTop: 4,
+                      }}
+                    >
                       <CalendarOutlined /> {b.dateIso} · {b.slot} ·{' '}
                       <span style={{ color: '#49aa19' }}>Ожидает подтверждения</span>
                     </div>
@@ -273,7 +313,7 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
             {newItems.length > 0 && (
               <>
                 <div className="res-section-heading">Новое оборудование</div>
-                <div className="res-grid">
+                <div className={`res-grid ${isMobile ? 'is-mobile-2col-res' : ''}`}>
                   {newItems.map((eq) => (
                     <button
                       key={eq.id}
@@ -292,11 +332,20 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
                       </div>
                       <div className="res-card-title">{eq.title}</div>
                       <div className="res-card-tags">
-                        {eq.tags.map((tag) => (
-                          <span key={tag} className="res-tag">
-                            {tag}
-                          </span>
-                        ))}
+                        {isMobile ? (
+                          <>
+                            <span className="res-tag">{eq.tags[0]}</span>
+                            {eq.tags.length > 1 && (
+                              <span className="res-tag">+{eq.tags.length - 1}</span>
+                            )}
+                          </>
+                        ) : (
+                          eq.tags.map((tag) => (
+                            <span key={tag} className="res-tag">
+                              {tag}
+                            </span>
+                          ))
+                        )}
                       </div>
                     </button>
                   ))}
@@ -309,7 +358,7 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
                 <div className="res-section-heading" style={{ marginTop: 24 }}>
                   Оборудование для проектов
                 </div>
-                <div className="res-grid">
+                <div className={`res-grid ${isMobile ? 'is-mobile-2col-res' : ''}`}>
                   {otherItems.map((eq) => (
                     <button
                       key={eq.id}
@@ -328,11 +377,20 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
                       </div>
                       <div className="res-card-title">{eq.title}</div>
                       <div className="res-card-tags">
-                        {eq.tags.map((tag) => (
-                          <span key={tag} className="res-tag">
-                            {tag}
-                          </span>
-                        ))}
+                        {isMobile ? (
+                          <>
+                            <span className="res-tag">{eq.tags[0]}</span>
+                            {eq.tags.length > 1 && (
+                              <span className="res-tag">+{eq.tags.length - 1}</span>
+                            )}
+                          </>
+                        ) : (
+                          eq.tags.map((tag) => (
+                            <span key={tag} className="res-tag">
+                              {tag}
+                            </span>
+                          ))
+                        )}
                       </div>
                     </button>
                   ))}
@@ -363,7 +421,13 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
               </button>
             </div>
             <div style={{ fontWeight: 600, marginBottom: 6 }}>{selectedEq.title}</div>
-            <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--ant-color-text-secondary)' }}>
+            <p
+              style={{
+                margin: '0 0 14px',
+                fontSize: 13,
+                color: 'var(--ant-color-text-secondary)',
+              }}
+            >
               {selectedEq.specs}
             </p>
             <div className="detail-rows" style={{ marginBottom: 16 }}>

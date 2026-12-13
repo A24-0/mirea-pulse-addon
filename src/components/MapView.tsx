@@ -3,13 +3,16 @@ import {
   ArrowLeftOutlined,
   CheckOutlined,
   CloseOutlined,
+  DownOutlined,
   ExpandOutlined,
   FullscreenExitOutlined,
   LinkOutlined,
+  LoginOutlined,
   MinusOutlined,
   PlusOutlined,
   SearchOutlined,
   SwapOutlined,
+  UpOutlined,
 } from '@ant-design/icons';
 import {
   CAMPUS_LIST,
@@ -24,6 +27,7 @@ import {
 } from '../data/campusMaps';
 
 interface MapViewProps {
+  isMobile?: boolean;
   initialCampus?: string;
   initialRoom?: string;
   initialFrom?: string;
@@ -37,6 +41,7 @@ function pointsToAttr(pts: [number, number][]): string {
 }
 
 export const MapView: React.FC<MapViewProps> = ({
+  isMobile = false,
   initialCampus,
   initialRoom,
   initialFrom,
@@ -75,6 +80,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const [toRoom, setToRoom] = useState<MapRoom | null>(initialToObj);
   const [nearestPoiLabel, setNearestPoiLabel] = useState<PoiCategory | null>(null);
   const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
+  const [mobileStepsExpanded, setMobileStepsExpanded] = useState<boolean>(false);
 
   // Search inputs
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -102,13 +108,11 @@ export const MapView: React.FC<MapViewProps> = ({
   }>({ active: false, moved: false, sx: 0, sy: 0, px: 0, py: 0 });
   const shellRef = useRef<HTMLDivElement | null>(null);
 
-  // Compute route when both from & to exist
   const computedRoute = useMemo(() => {
     if (!fromRoom || !toRoom) return null;
     return computeRoute(campus, fromRoom, toRoom);
   }, [campus, fromRoom, toRoom]);
 
-  // Keep URL synced
   useEffect(() => {
     onUrlSync?.({
       campus: campusId,
@@ -118,7 +122,6 @@ export const MapView: React.FC<MapViewProps> = ({
     });
   }, [campusId, selectedRoom, routeOpen, fromRoom, toRoom, nearestPoiLabel, onUrlSync]);
 
-  // Sync step floor when route changes
   useEffect(() => {
     if (computedRoute && computedRoute.steps.length > 0) {
       setActiveStepIdx(0);
@@ -169,6 +172,7 @@ export const MapView: React.FC<MapViewProps> = ({
     setFloor(next.defaultFloor);
     setSelectedRoom(null);
     setRouteOpen(false);
+    setMobileStepsExpanded(false);
     setFromRoom(null);
     setToRoom(null);
     setFromQuery('');
@@ -198,6 +202,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
   const handleRouteFrom = (r: MapRoom) => {
     setRouteOpen(true);
+    setMobileStepsExpanded(false);
     setFromRoom(r);
     setFromQuery(r.name);
     if (toRoom?.id === r.id) {
@@ -209,6 +214,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
   const handleRouteTo = (r: MapRoom) => {
     setRouteOpen(true);
+    setMobileStepsExpanded(false);
     setToRoom(r);
     setToQuery(r.name);
     setNearestPoiLabel(null);
@@ -222,7 +228,8 @@ export const MapView: React.FC<MapViewProps> = ({
   };
 
   const handlePickNearestPoi = (cat: PoiCategory) => {
-    const origin = fromRoom || selectedRoom || allRooms.find((r) => r.floor === floor) || allRooms[0];
+    const origin =
+      fromRoom || selectedRoom || allRooms.find((r) => r.floor === floor) || allRooms[0];
     if (!origin) return;
     const target = findNearestPoiRoom(campus, origin, cat);
     if (!target) return;
@@ -247,6 +254,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
   const handleCloseRoute = () => {
     setRouteOpen(false);
+    setMobileStepsExpanded(false);
     setFromRoom(null);
     setToRoom(null);
     setFromQuery('');
@@ -266,13 +274,15 @@ export const MapView: React.FC<MapViewProps> = ({
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement && shellRef.current?.requestFullscreen) {
-      shellRef.current.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {
-        setIsFullscreen((v) => !v);
-      });
+      shellRef.current
+        .requestFullscreen()
+        .then(() => setIsFullscreen(true))
+        .catch(() => setIsFullscreen((v) => !v));
     } else if (document.fullscreenElement) {
-      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => {
-        setIsFullscreen(false);
-      });
+      document
+        .exitFullscreen()
+        .then(() => setIsFullscreen(false))
+        .catch(() => setIsFullscreen(false));
     } else {
       setIsFullscreen((v) => !v);
     }
@@ -287,31 +297,42 @@ export const MapView: React.FC<MapViewProps> = ({
   const [vbX, vbY, vbW, vbH] = campus.viewBox;
   const activeStep = computedRoute?.steps[activeStepIdx] || null;
   const isLastStep = computedRoute ? activeStepIdx >= computedRoute.steps.length - 1 : true;
+  const hasMobileBottomSheet = isMobile && Boolean((selectedRoom && !routeOpen) || routeOpen);
 
   return (
     <div
       ref={shellRef}
-      className={`pmap-shell ${isFullscreen ? 'is-fullscreen' : ''}`}
+      className={[
+        'pmap-shell',
+        isMobile ? 'is-mobile-map' : '',
+        hasMobileBottomSheet ? 'has-bottom-sheet' : '',
+        isFullscreen ? 'is-fullscreen' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
-      {/* Top-center floating bar: Back | Campus dropdown | Fullscreen + Search */}
-      <div className="pmap-top-stack">
+      {/* Top Floating Bar: Back | Campus dropdown | (Desktop Fullscreen) + Search */}
+      <div className={`pmap-top-stack ${isMobile ? 'is-mobile-top' : ''}`}>
         <div className="pmap-pill-bar">
           {onBack && (
-            <button
-              type="button"
-              className="pmap-pill-icon-btn"
-              onClick={onBack}
-              title="Назад к сервисам"
-              aria-label="Назад"
-            >
-              <ArrowLeftOutlined />
-            </button>
+            <>
+              <button
+                type="button"
+                className="pmap-pill-icon-btn"
+                onClick={onBack}
+                title="Назад к сервисам"
+                aria-label="Назад"
+              >
+                <ArrowLeftOutlined />
+              </button>
+              {isMobile && <span className="pmap-pill-vdiv" />}
+            </>
           )}
 
-          <div className="pmap-campus-wrap">
+          <div className={`pmap-campus-wrap ${isMobile ? 'is-mobile-campus' : ''}`}>
             <button
               type="button"
-              className="pmap-campus-trigger"
+              className={`pmap-campus-trigger ${isMobile ? 'is-mobile-trigger' : ''}`}
               onClick={() => setCampusMenuOpen((v) => !v)}
             >
               <span>{campus.title}</span>
@@ -335,18 +356,20 @@ export const MapView: React.FC<MapViewProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            className="pmap-pill-icon-btn"
-            onClick={toggleFullscreen}
-            title={isFullscreen ? 'Выйти из полноэкранного режима' : 'Во весь экран'}
-            aria-label="Во весь экран"
-          >
-            {isFullscreen ? <FullscreenExitOutlined /> : <ExpandOutlined />}
-          </button>
+          {!isMobile && (
+            <button
+              type="button"
+              className="pmap-pill-icon-btn"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Выйти из полноэкранного режима' : 'Во весь экран'}
+              aria-label="Во весь экран"
+            >
+              {isFullscreen ? <FullscreenExitOutlined /> : <ExpandOutlined />}
+            </button>
+          )}
         </div>
 
-        {/* Search input directly below pill bar (when not in route panel) */}
+        {/* Search input directly below pill bar (automatically hides when route builder is open) */}
         {!routeOpen && (
           <div className="pmap-search-wrap">
             <SearchOutlined className="pmap-search-icon" />
@@ -392,8 +415,275 @@ export const MapView: React.FC<MapViewProps> = ({
         )}
       </div>
 
-      {/* Left floating Room Info Card (when room selected and not in route mode) */}
-      {selectedRoom && !routeOpen && (
+      {/* ====================================================================
+          MOBILE BOTTOM SHEETS (Room Detail & Unified Route Sheet)
+          ==================================================================== */}
+      {isMobile && selectedRoom && !routeOpen && (
+        <div className="pmap-m-sheet">
+          <div className="pmap-m-sheet-handle" />
+          <div className="pmap-left-card-head" style={{ marginBottom: 4 }}>
+            <span style={{ fontSize: 16, fontWeight: 600 }}>Помещение</span>
+            <button
+              type="button"
+              className="pmap-card-icon-btn"
+              onClick={() => setSelectedRoom(null)}
+              aria-label="Закрыть"
+            >
+              <CloseOutlined />
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <h2 style={{ margin: 0, fontSize: 28, fontWeight: 700 }}>{selectedRoom.name}</h2>
+            <button
+              type="button"
+              className="pmap-card-icon-btn"
+              onClick={handleCopyLink}
+              title="Скопировать ссылку"
+            >
+              {copiedToast ? <CheckOutlined style={{ color: '#49aa19' }} /> : <LinkOutlined />}
+            </button>
+          </div>
+
+          <div className="pmap-room-actions">
+            <button
+              type="button"
+              className="pmap-btn-secondary"
+              style={{ height: 42 }}
+              onClick={() => handleRouteFrom(selectedRoom)}
+            >
+              Маршрут отсюда
+            </button>
+            <button
+              type="button"
+              className="pmap-btn-primary"
+              style={{ height: 42 }}
+              onClick={() => handleRouteTo(selectedRoom)}
+            >
+              Маршрут сюда
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isMobile && routeOpen && (
+        <div className={`pmap-m-sheet ${mobileStepsExpanded ? 'is-expanded-sheet' : ''}`}>
+          <div className="pmap-m-sheet-handle" />
+
+          {/* Unified Compact Horizontal From / Swap / To / Close Row */}
+          <div className="pmap-m-route-toprow">
+            <div className="pmap-m-inline-field">
+              <span className="pmap-dot-solid" />
+              <input
+                type="text"
+                className="pmap-m-inline-input"
+                placeholder="Откуда"
+                value={fromQuery}
+                onFocus={() => setFromDropdownOpen(true)}
+                onBlur={() => setTimeout(() => setFromDropdownOpen(false), 160)}
+                onChange={(e) => {
+                  setFromQuery(e.target.value);
+                  setFromRoom(null);
+                }}
+              />
+              {fromDropdownOpen && fromSuggestions.length > 0 && (
+                <div className="pmap-search-dropdown pmap-up-dropdown">
+                  {fromSuggestions.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      className="pmap-search-option"
+                      onMouseDown={() => {
+                        setFromRoom(r);
+                        setFromQuery(r.name);
+                        setFromDropdownOpen(false);
+                      }}
+                    >
+                      <span>{r.name}</span>
+                      <span className="pmap-floor-hint">Этаж {r.floor}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="pmap-swap-btn"
+              onClick={handleSwapRoute}
+              aria-label="Поменять местами"
+            >
+              <SwapOutlined />
+            </button>
+
+            <div className="pmap-m-inline-field">
+              <span className="pmap-dot-hollow" />
+              <input
+                type="text"
+                className="pmap-m-inline-input"
+                placeholder="Куда"
+                value={nearestPoiLabel ? `🍴 ${nearestPoiLabel}` : toQuery}
+                onFocus={() => setToDropdownOpen(true)}
+                onBlur={() => setTimeout(() => setToDropdownOpen(false), 160)}
+                onChange={(e) => {
+                  setNearestPoiLabel(null);
+                  setToQuery(e.target.value);
+                  setToRoom(null);
+                }}
+              />
+              {toDropdownOpen && toSuggestions.length > 0 && (
+                <div className="pmap-search-dropdown pmap-up-dropdown">
+                  {toSuggestions.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      className="pmap-search-option"
+                      onMouseDown={() => {
+                        setToRoom(r);
+                        setToQuery(r.name);
+                        setNearestPoiLabel(null);
+                        setToDropdownOpen(false);
+                      }}
+                    >
+                      <span>{r.name}</span>
+                      <span className="pmap-floor-hint">Этаж {r.floor}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="pmap-card-icon-btn"
+              onClick={handleCloseRoute}
+              aria-label="Закрыть маршрут"
+            >
+              <CloseOutlined />
+            </button>
+          </div>
+
+          {!computedRoute ? (
+            <>
+              <div className="pmap-m-poi-scroll">
+                {QUICK_POI_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className="pmap-m-poi-pill"
+                    onClick={() => handlePickNearestPoi(cat)}
+                  >
+                    {cat === 'Вход' && <LoginOutlined />}
+                    <span>{cat}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="pmap-m-choose-hint">Выберите, куда идти</div>
+            </>
+          ) : (
+            activeStep && (
+              <div className="pmap-route-progress-wrap">
+                <div className="pmap-progress-track">
+                  <div
+                    className="pmap-progress-fill"
+                    style={{
+                      width: `${Math.round(((activeStepIdx + 1) / computedRoute.steps.length) * 100)}%`,
+                    }}
+                  />
+                </div>
+
+                <div className="pmap-m-step-header">
+                  <div className="pmap-step-meta">
+                    <span className="pmap-step-counter">
+                      Шаг {activeStepIdx + 1} из {computedRoute.steps.length}
+                    </span>
+                    <span className="pmap-step-floor-badge">Этаж {activeStep.floor}</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="pmap-m-expand-steps-btn"
+                    onClick={() => setMobileStepsExpanded((v) => !v)}
+                  >
+                    <span>{mobileStepsExpanded ? 'Свернуть' : 'Все шаги'}</span>
+                    {mobileStepsExpanded ? (
+                      <UpOutlined style={{ fontSize: 11 }} />
+                    ) : (
+                      <DownOutlined style={{ fontSize: 11 }} />
+                    )}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className="pmap-btn-primary"
+                  style={{ height: 42 }}
+                  onClick={() => {
+                    if (isLastStep) {
+                      handleCloseRoute();
+                    } else {
+                      const nextIdx = activeStepIdx + 1;
+                      setActiveStepIdx(nextIdx);
+                      setFloor(computedRoute.steps[nextIdx].floor);
+                    }
+                  }}
+                >
+                  {isLastStep ? 'Готово' : `Перейти на ${computedRoute.steps[activeStepIdx + 1].floor} этаж`}
+                </button>
+
+                {mobileStepsExpanded && (
+                  <div className="pmap-m-expanded-steps">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                      <span style={{ fontWeight: 600, fontSize: 15 }}>Все шаги</span>
+                      <button
+                        type="button"
+                        className="pmap-card-icon-btn"
+                        onClick={handleCopyLink}
+                        title="Скопировать ссылку"
+                      >
+                        {copiedToast ? (
+                          <CheckOutlined style={{ color: '#49aa19' }} />
+                        ) : (
+                          <LinkOutlined />
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="pmap-steps-list">
+                      {computedRoute.steps.map((st, idx) => (
+                        <button
+                          key={`${st.floor}-${idx}`}
+                          type="button"
+                          className={`pmap-step-card ${idx === activeStepIdx ? 'is-active' : ''}`}
+                          onClick={() => {
+                            setActiveStepIdx(idx);
+                            setFloor(st.floor);
+                          }}
+                        >
+                          <div className="pmap-step-card-head">
+                            <span className="pmap-step-num">{idx + 1}</span>
+                            <span className="pmap-step-floor-title">Этаж {st.floor}</span>
+                          </div>
+                          <ul className="pmap-step-waypoints">
+                            {st.waypoints.map((wp, wi) => (
+                              <li key={`${wp}-${wi}`}>{wp}</li>
+                            ))}
+                          </ul>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          )}
+        </div>
+      )}
+
+      {/* ====================================================================
+          DESKTOP FLOATING LEFT CARDS (Room Info & Route)
+          ==================================================================== */}
+      {!isMobile && selectedRoom && !routeOpen && (
         <div className="pmap-left-card">
           <div className="pmap-left-card-head">
             <span className="pmap-left-card-subtitle">Помещение</span>
@@ -443,8 +733,7 @@ export const MapView: React.FC<MapViewProps> = ({
         </div>
       )}
 
-      {/* Left floating Route Card (exact match to live PulseMaps) */}
-      {routeOpen && (
+      {!isMobile && routeOpen && (
         <div className="pmap-left-card pmap-route-card">
           <div className="pmap-left-card-head">
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -476,7 +765,6 @@ export const MapView: React.FC<MapViewProps> = ({
             </div>
 
             <div className="pmap-route-fields">
-              {/* From input */}
               <div className="pmap-combo-wrap">
                 <input
                   type="text"
@@ -490,9 +778,7 @@ export const MapView: React.FC<MapViewProps> = ({
                     setFromRoom(null);
                   }}
                 />
-                {fromRoom && (
-                  <span className="pmap-combo-floor">Этаж {fromRoom.floor}</span>
-                )}
+                {fromRoom && <span className="pmap-combo-floor">Этаж {fromRoom.floor}</span>}
                 {fromDropdownOpen && fromSuggestions.length > 0 && (
                   <div className="pmap-search-dropdown">
                     {fromSuggestions.map((r) => (
@@ -514,7 +800,6 @@ export const MapView: React.FC<MapViewProps> = ({
                 )}
               </div>
 
-              {/* To input */}
               <div className="pmap-combo-wrap">
                 <input
                   type="text"
@@ -566,7 +851,6 @@ export const MapView: React.FC<MapViewProps> = ({
             </button>
           </div>
 
-          {/* Quick POI destination chips */}
           {!computedRoute && (
             <div className="pmap-poi-chips">
               {QUICK_POI_CATEGORIES.map((cat) => (
@@ -582,7 +866,6 @@ export const MapView: React.FC<MapViewProps> = ({
             </div>
           )}
 
-          {/* Active route progress & steps */}
           {computedRoute && activeStep && (
             <div className="pmap-route-progress-wrap">
               <div className="pmap-progress-track">
@@ -646,8 +929,8 @@ export const MapView: React.FC<MapViewProps> = ({
         </div>
       )}
 
-      {/* Right floating Zoom controls */}
-      <div className="pmap-zoom-stack">
+      {/* Zoom Controls (Right on Desktop, LEFT on Mobile — shifts up above bottom sheet!) */}
+      <div className={`pmap-zoom-stack ${isMobile ? 'is-mobile-left-zoom' : ''}`}>
         <button
           type="button"
           className="pmap-stack-btn"
@@ -680,8 +963,8 @@ export const MapView: React.FC<MapViewProps> = ({
         </button>
       </div>
 
-      {/* Bottom-right floating Floor selector */}
-      <div className="pmap-floor-stack">
+      {/* Floor Selector (Bottom-Right — shifts up above mobile bottom sheet!) */}
+      <div className={`pmap-floor-stack ${isMobile ? 'is-mobile-floor' : ''}`}>
         {campus.floors.map((fl) => {
           const hasRoute = routeFloors.has(fl);
           return (
@@ -744,7 +1027,6 @@ export const MapView: React.FC<MapViewProps> = ({
             </filter>
           </defs>
 
-          {/* Corridors */}
           {floorPlan.corridors.map((corr) => {
             const isTraversed = corr.nodeIds.some((nid) => highlightedCorridorNodes.has(nid));
             return (
@@ -756,7 +1038,6 @@ export const MapView: React.FC<MapViewProps> = ({
             );
           })}
 
-          {/* Rooms */}
           {floorPlan.rooms.map((r) => {
             const isSelected = selectedRoom?.id === r.id && !routeOpen;
             const isStart = routeOpen && fromRoom?.id === r.id;
@@ -764,6 +1045,9 @@ export const MapView: React.FC<MapViewProps> = ({
             return (
               <g
                 key={r.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`Помещение ${r.name}`}
                 className="pmap-room-group"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -810,7 +1094,6 @@ export const MapView: React.FC<MapViewProps> = ({
             );
           })}
 
-          {/* Staircase icons */}
           {floorPlan.stairsIcons.map((st, idx) => (
             <g key={idx} transform={`translate(${st.x}, ${st.y})`} className="pmap-stairs-marker">
               <rect x="-7" y="-7" width="14" height="14" rx="3" fill="rgba(47, 109, 246, 0.22)" />
@@ -825,7 +1108,6 @@ export const MapView: React.FC<MapViewProps> = ({
             </g>
           ))}
 
-          {/* Active Route Polyline & Endpoint Pills */}
           {currentFloorRouteSteps.map((step, idx) => (
             <g key={`route-${idx}`}>
               <polyline
@@ -848,7 +1130,6 @@ export const MapView: React.FC<MapViewProps> = ({
             </g>
           ))}
 
-          {/* Start endpoint marker + white pill */}
           {computedRoute && computedRoute.from.floor === floor && (
             <g transform={`translate(${computedRoute.from.cx}, ${computedRoute.from.cy})`}>
               <circle r="5.5" fill="#2f6df6" stroke="#ffffff" strokeWidth="2" />
@@ -875,7 +1156,6 @@ export const MapView: React.FC<MapViewProps> = ({
             </g>
           )}
 
-          {/* Destination endpoint marker + blue pill */}
           {computedRoute && computedRoute.to.floor === floor && (
             <g transform={`translate(${computedRoute.to.cx}, ${computedRoute.to.cy})`}>
               <circle r="6" fill="#0d1b38" stroke="#3c89e8" strokeWidth="3" />

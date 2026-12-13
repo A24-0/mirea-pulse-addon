@@ -14,35 +14,38 @@ import {
 import { QUICK_SERVICES } from '../data/quickServices';
 
 interface ServicesViewProps {
+  isMobile?: boolean;
   savedSchedulesCount: number;
   onNavigate: (path: string) => void;
 }
 
 const DIGITAL_UNIVERSITY = [
-  { title: 'ЛКС', url: 'https://lk.mirea.ru/', icon: <UserOutlined /> },
-  { title: 'Облачное хранилище', url: 'https://cloud.mirea.ru/', icon: <CloudOutlined /> },
-  { title: 'Учебный портал дист. обучения', url: 'https://online-edu.mirea.ru/', icon: <DesktopOutlined /> },
-  { title: 'Информационный библиотечный центр', url: 'https://ibc.mirea.ru/', icon: <ReadOutlined /> },
-  { title: 'Сервис инициативных идей студентов', url: 'https://vote.mirea.ru/', icon: <BulbOutlined /> },
-  { title: 'Справочник студента', url: 'https://student.mirea.ru/help/', icon: <QuestionCircleOutlined /> },
-  { title: 'Студенческий офис', url: 'https://student.mirea.ru/services/', icon: <TeamOutlined /> },
-  { title: 'Фонд целевого капитала', url: 'https://fund.mirea.ru/', icon: <BankOutlined /> },
-  { title: 'Воинская обязанность', url: 'https://ump.mirea.ru/', icon: <SafetyCertificateOutlined /> },
+  { title: 'ЛКС', mobileTitle: 'ЛКС', url: 'https://lk.mirea.ru/', icon: <UserOutlined /> },
+  { title: 'Облачное хранилище', mobileTitle: 'Облако', url: 'https://cloud.mirea.ru/', icon: <CloudOutlined /> },
+  { title: 'Учебный портал дист. обучения', mobileTitle: 'СДО', url: 'https://online-edu.mirea.ru/', icon: <DesktopOutlined /> },
+  { title: 'Информационный библиотечный центр', mobileTitle: 'ИБЦ', url: 'https://ibc.mirea.ru/', icon: <ReadOutlined /> },
+  { title: 'Сервис инициативных идей студентов', mobileTitle: '«Есть идея?»', url: 'https://vote.mirea.ru/', icon: <BulbOutlined /> },
+  { title: 'Справочник студента', mobileTitle: 'Справочник', url: 'https://student.mirea.ru/help/', icon: <QuestionCircleOutlined /> },
+  { title: 'Студенческий офис', mobileTitle: 'Студофис', url: 'https://student.mirea.ru/services/', icon: <TeamOutlined /> },
+  { title: 'Фонд целевого капитала', mobileTitle: 'Фонд', url: 'https://fund.mirea.ru/', icon: <BankOutlined /> },
+  { title: 'Воинская обязанность', mobileTitle: 'ВО', url: 'https://ump.mirea.ru/', icon: <SafetyCertificateOutlined /> },
 ];
 
 export const ServicesView: React.FC<ServicesViewProps> = ({
+  isMobile = false,
   savedSchedulesCount,
   onNavigate,
 }) => {
   return (
-    <div className="pulse-card">
-      <div className="pulse-card-header" style={{ marginBottom: 20 }}>
-        <h1 className="pulse-page-title">Сервисы</h1>
+    <div className={isMobile ? 'm-page-pad' : 'pulse-card'}>
+      <div className="pulse-card-header" style={{ marginBottom: 18 }}>
+        <h1 className={isMobile ? 'm-page-title' : 'pulse-page-title'}>Сервисы</h1>
       </div>
 
-      <div className="services-grid">
+      <div className={`services-grid ${isMobile ? 'is-mobile-2col' : ''}`}>
         {QUICK_SERVICES.map((srv) => {
-          const badge = srv.id === 'my-schedule' && savedSchedulesCount > 0 ? savedSchedulesCount : undefined;
+          const badge =
+            srv.id === 'my-schedule' && savedSchedulesCount > 0 ? savedSchedulesCount : undefined;
           return (
             <div key={srv.id} className="service-card-wrap">
               {badge !== undefined && <span className="service-card-badge">{badge}</span>}
@@ -64,7 +67,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
       <div className="services-section-divider">
         <h2 className="services-section-title">Цифровой университет</h2>
 
-        <div className="services-grid">
+        <div className={`services-grid ${isMobile ? 'is-mobile-2col' : ''}`}>
           {DIGITAL_UNIVERSITY.map((item) => (
             <a
               key={item.title}
@@ -73,10 +76,10 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
               rel="noreferrer"
               className="service-card-outline"
             >
-              <span className="service-outline-art">
-                {item.icon || <FileTextOutlined />}
-              </span>
-              <h3 className="service-outline-title">{item.title}</h3>
+              <span className="service-outline-art">{item.icon || <FileTextOutlined />}</span>
+              <h3 className="service-outline-title">
+                {isMobile ? item.mobileTitle : item.title}
+              </h3>
             </a>
           ))}
         </div>

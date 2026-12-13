@@ -3,6 +3,8 @@ import {
   AppstoreOutlined,
   BookOutlined,
   CheckOutlined,
+  PushpinOutlined,
+  ScanOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { INITIAL_SAVED_SCHEDULES, SCHEDULE_BY_DATE } from './data/pulseData';
@@ -11,6 +13,7 @@ import {
   INITIAL_NOTIFICATIONS,
   QUICK_SERVICES,
 } from './data/quickServices';
+import { useIsMobile } from './hooks/useIsMobile';
 import { VisitingLogsView } from './components/VisitingLogsView';
 import { LessonDetailView } from './components/LessonDetailView';
 import { ScannerView } from './components/ScannerView';
@@ -41,6 +44,8 @@ const LS_COLORED_KEY = 'new_pulse_colored_tags_v1';
 const LS_QUICK_KEY = 'new_pulse_quick_service_v1';
 const LS_THEME_KEY = 'new_pulse_theme_v1';
 const LS_NOTIF_KEY = 'new_pulse_notifications_v1';
+const LS_SCANNER_NAV_KEY = 'new_pulse_scanner_in_nav_v1';
+const LS_PIN_BREADCRUMB_KEY = 'new_pulse_pin_breadcrumb_v1';
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -74,6 +79,7 @@ function normalizeInitialLocation(): string {
 }
 
 export function App() {
+  const isMobile = useIsMobile();
   const [route, setRoute] = useState<string>(() => normalizeInitialLocation());
   const [isExpanded, setIsExpanded] = useState(false);
   const [scheduleByDate, setScheduleByDate] = useState<Record<string, LessonItem[]>>(() =>
@@ -94,8 +100,20 @@ export function App() {
   const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
     loadJson(LS_NOTIF_KEY, INITIAL_NOTIFICATIONS)
   );
+  const [scannerInNav, setScannerInNav] = useState<boolean>(() =>
+    loadJson(LS_SCANNER_NAV_KEY, true)
+  );
+  const [pinBreadcrumbs, setPinBreadcrumbs] = useState<boolean>(() =>
+    loadJson(LS_PIN_BREADCRUMB_KEY, true)
+  );
+
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [mobileQuickMenuOpen, setMobileQuickMenuOpen] = useState(false);
+  const [breadcrumbMenuOpen, setBreadcrumbMenuOpen] = useState(false);
+
   const quickMenuRef = useRef<HTMLLIElement | null>(null);
+  const mobileQuickRef = useRef<HTMLDivElement | null>(null);
+  const breadcrumbMenuRef = useRef<HTMLDivElement | null>(null);
 
   const navigate = useCallback((to: string) => {
     const target = to === '/lessons' ? '/lessons/visiting-logs?date=2026-12-12' : to;
@@ -103,6 +121,7 @@ export function App() {
       window.history.pushState(null, '', target);
     }
     setRoute(target);
+    setBreadcrumbMenuOpen(false);
   }, []);
 
   const syncMapUrl = useCallback(
@@ -113,7 +132,10 @@ export function App() {
       if (params.from) sp.set('from', params.from);
       if (params.to) sp.set('to', params.to);
       const next = `/services/maps?${sp.toString()}`;
-      if (window.location.pathname.startsWith('/services/maps') && window.location.pathname + window.location.search !== next) {
+      if (
+        window.location.pathname.startsWith('/services/maps') &&
+        window.location.pathname + window.location.search !== next
+      ) {
         window.history.replaceState(null, '', next);
       }
     },
@@ -130,8 +152,15 @@ export function App() {
 
   useEffect(() => {
     const onClickOutside = (e: MouseEvent) => {
-      if (quickMenuRef.current && !quickMenuRef.current.contains(e.target as Node)) {
+      const node = e.target as Node;
+      if (quickMenuRef.current && !quickMenuRef.current.contains(node)) {
         setQuickMenuOpen(false);
+      }
+      if (mobileQuickRef.current && !mobileQuickRef.current.contains(node)) {
+        setMobileQuickMenuOpen(false);
+      }
+      if (breadcrumbMenuRef.current && !breadcrumbMenuRef.current.contains(node)) {
+        setBreadcrumbMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', onClickOutside);
@@ -179,6 +208,22 @@ export function App() {
     }
   }, [notifications]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_SCANNER_NAV_KEY, JSON.stringify(scannerInNav));
+    } catch {
+      // ignore
+    }
+  }, [scannerInNav]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_PIN_BREADCRUMB_KEY, JSON.stringify(pinBreadcrumbs));
+    } catch {
+      // ignore
+    }
+  }, [pinBreadcrumbs]);
+
   // Apply light/dark/system theme class on body
   useEffect(() => {
     const apply = () => {
@@ -206,8 +251,8 @@ export function App() {
   const activeQuickService = getQuickServiceById(quickServiceId);
   const unreadNotificationsCount = notifications.filter((n) => n.unread).length;
 
-  // Determine active top-nav tab
-  const activeTab: NavTab | null = pathname.startsWith('/scanner')
+  const isScannerRoute = pathname.startsWith('/scanner');
+  const activeTab: NavTab | null = isScannerRoute
     ? null
     : pathname.startsWith(activeQuickService.path)
       ? 'quick'
@@ -218,8 +263,11 @@ export function App() {
           : 'lessons';
 
   const selectedDate = searchParams.get('date') || '2026-12-12';
+  const lessonQueueMatch = pathname.match(/^\/lessons\/visiting-logs\/([^/]+)\/queue$/);
   const lessonMatch = pathname.match(/^\/lessons\/visiting-logs\/([^/]+)$/);
-  const lessonEntry = lessonMatch ? findLessonById(scheduleByDate, lessonMatch[1]) : null;
+  const activeLessonId = lessonQueueMatch ? lessonQueueMatch[1] : lessonMatch ? lessonMatch[1] : null;
+  const isLessonQueueSubpage = Boolean(lessonQueueMatch);
+  const lessonEntry = activeLessonId ? findLessonById(scheduleByDate, activeLessonId) : null;
 
   const handleUpdateMyAttendance = (dateIso: string, lessonId: string, next: AttendanceStatus) => {
     setScheduleByDate((prev) => {
@@ -239,24 +287,42 @@ export function App() {
     localStorage.removeItem(LS_QUICK_KEY);
     localStorage.removeItem(LS_THEME_KEY);
     localStorage.removeItem(LS_NOTIF_KEY);
+    localStorage.removeItem(LS_SCANNER_NAV_KEY);
+    localStorage.removeItem(LS_PIN_BREADCRUMB_KEY);
     setScheduleByDate(SCHEDULE_BY_DATE);
     setSavedSchedules(INITIAL_SAVED_SCHEDULES);
     setColoredTags(true);
     setQuickServiceId('maps');
     setThemeMode('dark');
     setNotifications(INITIAL_NOTIFICATIONS);
+    setScannerInNav(true);
+    setPinBreadcrumbs(true);
     navigate('/lessons/visiting-logs?date=2026-12-12');
   };
 
   const breadcrumbs: { label: string; path?: string }[] = [];
   if (pathname.startsWith('/scanner')) {
     breadcrumbs.push({ label: 'Сканер' });
-  } else if (pathname.startsWith('/lessons/visiting-logs/') && lessonEntry) {
-    breadcrumbs.push({
-      label: 'Журнал студента',
-      path: `/lessons/visiting-logs?date=${lessonEntry.dateIso}`,
-    });
-    breadcrumbs.push({ label: lessonEntry.lesson.subject });
+  } else if (lessonEntry && isLessonQueueSubpage) {
+    breadcrumbs.push(
+      {
+        label: 'Журнал студента',
+        path: `/lessons/visiting-logs?date=${lessonEntry.dateIso}`,
+      },
+      {
+        label: lessonEntry.lesson.subject,
+        path: `/lessons/visiting-logs/${lessonEntry.lesson.id}`,
+      },
+      { label: 'Очередь' }
+    );
+  } else if (lessonEntry) {
+    breadcrumbs.push(
+      {
+        label: 'Журнал студента',
+        path: `/lessons/visiting-logs?date=${lessonEntry.dateIso}`,
+      },
+      { label: lessonEntry.lesson.subject }
+    );
   } else if (pathname.startsWith('/lessons')) {
     breadcrumbs.push({ label: 'Журнал студента' });
   } else if (pathname === '/services/merged-disciplines') {
@@ -283,6 +349,358 @@ export function App() {
     breadcrumbs.push({ label: 'Профиль' });
   }
 
+  const renderContent = () => {
+    if (pathname.startsWith('/scanner')) {
+      return <ScannerView isMobile={isMobile} />;
+    }
+    if (lessonEntry) {
+      return (
+        <LessonDetailView
+          isMobile={isMobile}
+          isQueueSubpage={isLessonQueueSubpage}
+          dateIso={lessonEntry.dateIso}
+          lesson={lessonEntry.lesson}
+          scheduleByDate={scheduleByDate}
+          onBack={() =>
+            navigate(
+              isLessonQueueSubpage
+                ? `/lessons/visiting-logs/${lessonEntry.lesson.id}`
+                : `/lessons/visiting-logs?date=${lessonEntry.dateIso}`
+            )
+          }
+          onOpenQueueSubpage={() =>
+            navigate(`/lessons/visiting-logs/${lessonEntry.lesson.id}/queue`)
+          }
+          onOpenGroupSchedule={() => navigate('/services/my-schedule')}
+          onOpenRoomOnMap={(campusId, room) =>
+            navigate(
+              `/services/maps?campus=${encodeURIComponent(campusId)}&room=${encodeURIComponent(room)}`
+            )
+          }
+          onUpdateMyAttendance={handleUpdateMyAttendance}
+        />
+      );
+    }
+    if (pathname.startsWith('/lessons')) {
+      return (
+        <VisitingLogsView
+          isMobile={isMobile}
+          selectedDate={selectedDate}
+          onSelectDate={(d) => navigate(`/lessons/visiting-logs?date=${d}`)}
+          onOpenLesson={(id) => navigate(`/lessons/visiting-logs/${id}`)}
+          onOpenScanner={() => navigate('/scanner')}
+          scheduleByDate={scheduleByDate}
+          isExpanded={isExpanded}
+          onToggleExpand={() => setIsExpanded((v) => !v)}
+        />
+      );
+    }
+    if (pathname === '/services/merged-disciplines') {
+      return <DisciplinesView isMobile={isMobile} onBack={() => navigate('/services')} />;
+    }
+    if (pathname === '/services/my-schedule') {
+      return (
+        <MyScheduleView
+          isMobile={isMobile}
+          onBack={() => navigate('/services')}
+          savedSchedules={savedSchedules}
+          onAddSchedule={(item) =>
+            setSavedSchedules((prev) =>
+              prev.some((s) => s.id === item.id) ? prev : [...prev, item]
+            )
+          }
+          onRemoveSchedule={(id) =>
+            setSavedSchedules((prev) => prev.filter((s) => s.id !== id))
+          }
+          onOpenNotifications={() => navigate('/settings/notifications')}
+          onOpenCompare={() => navigate('/services/schedule')}
+        />
+      );
+    }
+    if (pathname === '/services/schedule') {
+      return (
+        <ScheduleCompareView
+          isMobile={isMobile}
+          onBack={() => navigate('/services')}
+          scheduleByDate={scheduleByDate}
+          savedSchedules={savedSchedules}
+        />
+      );
+    }
+    if (pathname === '/services/acs') {
+      return (
+        <AcsView
+          onBack={() => navigate('/services')}
+          onOpenDigitalPass={() => navigate('/settings/digital-pass')}
+        />
+      );
+    }
+    if (pathname === '/services/group') {
+      return <GroupView isMobile={isMobile} onBack={() => navigate('/services')} />;
+    }
+    if (pathname === '/services/reservations') {
+      return (
+        <ReservationsView
+          isMobile={isMobile}
+          onBack={() => navigate('/services')}
+          onOpenLocationOnMap={() => navigate('/services/maps?campus=v78&to=proj-zone')}
+        />
+      );
+    }
+    if (pathname.startsWith('/services/maps')) {
+      return (
+        <MapView
+          isMobile={isMobile}
+          initialCampus={searchParams.get('campus') || undefined}
+          initialRoom={searchParams.get('room') || undefined}
+          initialFrom={searchParams.get('from') || undefined}
+          initialTo={searchParams.get('to') || undefined}
+          onBack={() => navigate('/services')}
+          onUrlSync={syncMapUrl}
+        />
+      );
+    }
+    if (pathname.startsWith('/services')) {
+      return (
+        <ServicesView
+          isMobile={isMobile}
+          savedSchedulesCount={savedSchedules.length}
+          onNavigate={navigate}
+        />
+      );
+    }
+    if (pathname === '/settings/notifications') {
+      return (
+        <NotificationsView
+          notifications={notifications}
+          onMarkAllRead={() =>
+            setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
+          }
+          onMarkOneRead={(id) =>
+            setNotifications((prev) =>
+              prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
+            )
+          }
+          onNavigate={navigate}
+          onBack={() => navigate('/settings')}
+        />
+      );
+    }
+    if (pathname === '/settings/digital-pass') {
+      return <DigitalPassView onBack={() => navigate('/settings')} />;
+    }
+    return (
+      <ProfileView
+        isMobile={isMobile}
+        coloredTags={coloredTags}
+        onToggleColoredTags={setColoredTags}
+        themeMode={themeMode}
+        onChangeTheme={setThemeMode}
+        quickServiceId={quickServiceId}
+        onChangeQuickService={setQuickServiceId}
+        scannerInNav={scannerInNav}
+        onToggleScannerInNav={setScannerInNav}
+        pinBreadcrumbs={pinBreadcrumbs}
+        onTogglePinBreadcrumbs={setPinBreadcrumbs}
+        unreadNotificationsCount={unreadNotificationsCount}
+        onOpenNotifications={() => navigate('/settings/notifications')}
+        onOpenDigitalPass={() => navigate('/settings/digital-pass')}
+        onResetDemo={handleResetDemo}
+      />
+    );
+  };
+
+  // ==========================================================================
+  // DEDICATED MOBILE SHELL (< 1095px) — Exact Live Pulse MIREA Mobile UI
+  // ==========================================================================
+  if (isMobile) {
+    const isMapPage = pathname.startsWith('/services/maps');
+    return (
+      <div className="m-shell">
+        {/* Compact Sticky Top Breadcrumb Bar */}
+        {pinBreadcrumbs && (
+          <nav className="m-breadcrumb-bar" aria-label="Цепочка навигации">
+            <div ref={breadcrumbMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
+              <button
+                type="button"
+                className="m-breadcrumb-dots-btn"
+                aria-label="Меню цепочки навигации"
+                onClick={() => setBreadcrumbMenuOpen((v) => !v)}
+              >
+                •••
+              </button>
+
+              {breadcrumbMenuOpen && (
+                <div className="m-breadcrumb-dropdown">
+                  <button
+                    type="button"
+                    className="profile-pop-item"
+                    onClick={() => navigate(`/lessons/visiting-logs?date=${selectedDate}`)}
+                  >
+                    Журнал студента
+                  </button>
+                  {breadcrumbs
+                    .filter((b) => b.path)
+                    .map((b) => (
+                      <button
+                        key={b.label}
+                        type="button"
+                        className="profile-pop-item"
+                        onClick={() => navigate(b.path!)}
+                      >
+                        {b.label}
+                      </button>
+                    ))}
+                  <div className="m-breadcrumb-divider" />
+                  <button
+                    type="button"
+                    className="profile-pop-item"
+                    onClick={() => {
+                      setPinBreadcrumbs(false);
+                      setBreadcrumbMenuOpen(false);
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <PushpinOutlined />
+                      <span>Открепить цепочку навигации</span>
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="m-breadcrumb-trail">
+              {(breadcrumbs.length > 1 &&
+              (breadcrumbs.length > 2 ||
+                breadcrumbs[breadcrumbs.length - 1].label.length > 24)
+                ? [breadcrumbs[breadcrumbs.length - 1]]
+                : breadcrumbs
+              ).map((b) => (
+                <span key={b.label} className="m-breadcrumb-seg">
+                  <span className="m-breadcrumb-sep">/</span>
+                  {b.path ? (
+                    <button
+                      type="button"
+                      className="m-breadcrumb-link"
+                      onClick={() => navigate(b.path!)}
+                    >
+                      {b.label}
+                    </button>
+                  ) : (
+                    <span className="m-breadcrumb-current">{b.label}</span>
+                  )}
+                </span>
+              ))}
+            </div>
+          </nav>
+        )}
+
+        {/* Mobile Main Viewport */}
+        <main className={`m-main ${isMapPage ? 'is-map-page' : ''}`}>{renderContent()}</main>
+
+        {/* Exact 5-Tab Icon-Only Bottom Navigation Bar with Protruding Center Blue QR FAB */}
+        <div className="m-tabbar-wrap">
+          {scannerInNav && <div className="m-tabbar-arch" aria-hidden="true" />}
+
+          <nav
+            className={`m-tabbar ${scannerInNav ? 'has-fab' : 'no-fab'}`}
+            aria-label="Нижнее меню"
+          >
+            {/* Tab 1: Lessons */}
+            <button
+              type="button"
+              className={`m-tab-item ${activeTab === 'lessons' ? 'is-active' : ''}`}
+              aria-label="Мои занятия"
+              onClick={() => navigate(`/lessons/visiting-logs?date=${selectedDate}`)}
+            >
+              <BookOutlined />
+            </button>
+
+            {/* Tab 2: Services */}
+            <button
+              type="button"
+              className={`m-tab-item ${activeTab === 'services' ? 'is-active' : ''}`}
+              aria-label="Сервисы"
+              onClick={() => navigate('/services')}
+            >
+              <AppstoreOutlined />
+            </button>
+
+            {/* Tab 3: Center Protruding 60x60 Blue QR Scanner FAB */}
+            {scannerInNav && (
+              <div className="m-tab-fab-slot">
+                <button
+                  type="button"
+                  className={`m-qr-fab ${isScannerRoute ? 'is-active' : ''}`}
+                  aria-label="QR-сканер"
+                  onClick={() => navigate('/scanner')}
+                >
+                  <ScanOutlined />
+                </button>
+              </div>
+            )}
+
+            {/* Tab 4: Customizable Quick Access Service */}
+            <div ref={mobileQuickRef} className="m-tab-quick-host">
+              <button
+                type="button"
+                className={`m-tab-item ${activeTab === 'quick' ? 'is-active' : ''}`}
+                aria-label="Выбрать сервис для быстрого доступа"
+                onClick={() => navigate(activeQuickService.path)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMobileQuickMenuOpen((v) => !v);
+                }}
+              >
+                {activeQuickService.icon}
+              </button>
+
+              {mobileQuickMenuOpen && (
+                <div className="m-quick-pop">
+                  <div className="header-quick-dropdown-label">Быстрый доступ</div>
+                  {QUICK_SERVICES.map((srv) => (
+                    <button
+                      key={srv.id}
+                      type="button"
+                      className={`profile-pop-item ${quickServiceId === srv.id ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setQuickServiceId(srv.id);
+                        setMobileQuickMenuOpen(false);
+                        navigate(srv.path);
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                        {srv.icon}
+                        <span>{srv.title}</span>
+                      </span>
+                      {quickServiceId === srv.id && <CheckOutlined style={{ fontSize: 12 }} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Tab 5: Profile with unread red dot */}
+            <button
+              type="button"
+              className={`m-tab-item ${activeTab === 'settings' ? 'is-active' : ''}`}
+              aria-label="Профиль"
+              onClick={() => navigate('/settings')}
+            >
+              <span className="m-tab-icon-badge-wrap">
+                <UserOutlined />
+                {unreadNotificationsCount > 0 && <span className="m-tab-red-dot" />}
+              </span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================================================
+  // DESKTOP SHELL (> 1095px)
+  // ==========================================================================
   return (
     <div className="pulse-layout">
       <header className="pulse-header">
@@ -400,108 +818,7 @@ export function App() {
             ))}
           </nav>
 
-          {pathname.startsWith('/scanner') ? (
-            <ScannerView />
-          ) : lessonEntry ? (
-            <LessonDetailView
-              dateIso={lessonEntry.dateIso}
-              lesson={lessonEntry.lesson}
-              scheduleByDate={scheduleByDate}
-              onBack={() => navigate(`/lessons/visiting-logs?date=${lessonEntry.dateIso}`)}
-              onOpenGroupSchedule={() => navigate('/services/my-schedule')}
-              onOpenRoomOnMap={(campusId, room) =>
-                navigate(
-                  `/services/maps?campus=${encodeURIComponent(campusId)}&room=${encodeURIComponent(room)}`
-                )
-              }
-              onUpdateMyAttendance={handleUpdateMyAttendance}
-            />
-          ) : pathname.startsWith('/lessons') ? (
-            <VisitingLogsView
-              selectedDate={selectedDate}
-              onSelectDate={(d) => navigate(`/lessons/visiting-logs?date=${d}`)}
-              onOpenLesson={(id) => navigate(`/lessons/visiting-logs/${id}`)}
-              onOpenScanner={() => navigate('/scanner')}
-              scheduleByDate={scheduleByDate}
-              isExpanded={isExpanded}
-              onToggleExpand={() => setIsExpanded((v) => !v)}
-            />
-          ) : pathname === '/services/merged-disciplines' ? (
-            <DisciplinesView />
-          ) : pathname === '/services/my-schedule' ? (
-            <MyScheduleView
-              savedSchedules={savedSchedules}
-              onAddSchedule={(item) =>
-                setSavedSchedules((prev) =>
-                  prev.some((s) => s.id === item.id) ? prev : [...prev, item]
-                )
-              }
-              onRemoveSchedule={(id) =>
-                setSavedSchedules((prev) => prev.filter((s) => s.id !== id))
-              }
-              onOpenNotifications={() => navigate('/settings/notifications')}
-              onOpenCompare={() => navigate('/services/schedule')}
-            />
-          ) : pathname === '/services/schedule' ? (
-            <ScheduleCompareView />
-          ) : pathname === '/services/acs' ? (
-            <AcsView
-              onBack={() => navigate('/services')}
-              onOpenDigitalPass={() => navigate('/settings/digital-pass')}
-            />
-          ) : pathname === '/services/group' ? (
-            <GroupView />
-          ) : pathname === '/services/reservations' ? (
-            <ReservationsView
-              onBack={() => navigate('/services')}
-              onOpenLocationOnMap={() =>
-                navigate('/services/maps?campus=v78&to=proj-zone')
-              }
-            />
-          ) : pathname.startsWith('/services/maps') ? (
-            <MapView
-              initialCampus={searchParams.get('campus') || undefined}
-              initialRoom={searchParams.get('room') || undefined}
-              initialFrom={searchParams.get('from') || undefined}
-              initialTo={searchParams.get('to') || undefined}
-              onBack={() => navigate('/services')}
-              onUrlSync={syncMapUrl}
-            />
-          ) : pathname.startsWith('/services') ? (
-            <ServicesView
-              savedSchedulesCount={savedSchedules.length}
-              onNavigate={navigate}
-            />
-          ) : pathname === '/settings/notifications' ? (
-            <NotificationsView
-              notifications={notifications}
-              onMarkAllRead={() =>
-                setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
-              }
-              onMarkOneRead={(id) =>
-                setNotifications((prev) =>
-                  prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
-                )
-              }
-              onNavigate={navigate}
-              onBack={() => navigate('/settings')}
-            />
-          ) : pathname === '/settings/digital-pass' ? (
-            <DigitalPassView onBack={() => navigate('/settings')} />
-          ) : (
-            <ProfileView
-              coloredTags={coloredTags}
-              onToggleColoredTags={setColoredTags}
-              themeMode={themeMode}
-              onChangeTheme={setThemeMode}
-              quickServiceId={quickServiceId}
-              onChangeQuickService={setQuickServiceId}
-              unreadNotificationsCount={unreadNotificationsCount}
-              onOpenNotifications={() => navigate('/settings/notifications')}
-              onOpenDigitalPass={() => navigate('/settings/digital-pass')}
-              onResetDemo={handleResetDemo}
-            />
-          )}
+          {renderContent()}
         </div>
       </main>
 
@@ -511,45 +828,6 @@ export function App() {
         </a>{' '}
         @2026
       </footer>
-
-      {/* Mobile bottom navigation bar (< 1095px) */}
-      <nav className="pulse-mobile-nav" aria-label="Мобильная навигация">
-        <button
-          type="button"
-          className={`pulse-mobile-nav-btn ${activeTab === 'lessons' ? 'is-active' : ''}`}
-          onClick={() => navigate(`/lessons/visiting-logs?date=${selectedDate}`)}
-        >
-          <BookOutlined />
-          <span>Занятия</span>
-        </button>
-        <button
-          type="button"
-          className={`pulse-mobile-nav-btn ${activeTab === 'services' ? 'is-active' : ''}`}
-          onClick={() => navigate('/services')}
-        >
-          <AppstoreOutlined />
-          <span>Сервисы</span>
-        </button>
-        <button
-          type="button"
-          className={`pulse-mobile-nav-btn ${activeTab === 'quick' ? 'is-active' : ''}`}
-          onClick={() => navigate(activeQuickService.path)}
-        >
-          {activeQuickService.icon}
-          <span>{activeQuickService.title}</span>
-        </button>
-        <button
-          type="button"
-          className={`pulse-mobile-nav-btn ${activeTab === 'settings' ? 'is-active' : ''}`}
-          onClick={() => navigate('/settings')}
-        >
-          <span className="pulse-profile-icon-wrap">
-            <UserOutlined />
-            {unreadNotificationsCount > 0 && <span className="pulse-profile-dot" />}
-          </span>
-          <span>Профиль</span>
-        </button>
-      </nav>
     </div>
   );
 }

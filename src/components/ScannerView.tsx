@@ -12,7 +12,11 @@ interface BarcodeDetectorLike {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
 }
 
-export const ScannerView: React.FC = () => {
+interface ScannerViewProps {
+  isMobile?: boolean;
+}
+
+export const ScannerView: React.FC<ScannerViewProps> = ({ isMobile = false }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -84,7 +88,6 @@ export const ScannerView: React.FC = () => {
     [stopStream]
   );
 
-  // Request camera immediately when opening /scanner (matching official Pulse behavior)
   useEffect(() => {
     void startCamera();
     return () => {
@@ -92,11 +95,13 @@ export const ScannerView: React.FC = () => {
     };
   }, [startCamera, stopStream]);
 
-  // Optional real QR decoding using Chrome's native BarcodeDetector API when active
   useEffect(() => {
     if (status !== 'active') return;
-    const DetectorCtor = (window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorLike })
-      .BarcodeDetector;
+    const DetectorCtor = (
+      window as unknown as {
+        BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorLike;
+      }
+    ).BarcodeDetector;
     if (!DetectorCtor) return;
 
     let cancelled = false;
@@ -110,7 +115,7 @@ export const ScannerView: React.FC = () => {
           setScannedValue(codes[0].rawValue);
         }
       } catch {
-        // Ignore frame detection errors
+        // ignore
       }
     }, 600);
 
@@ -125,12 +130,76 @@ export const ScannerView: React.FC = () => {
     void startCamera(nextId);
   };
 
+  if (isMobile) {
+    return (
+      <div className="m-scanner-shell">
+        <div className="m-scanner-top">
+          <select
+            className="pulse-select scanner-camera-select"
+            value={selectedDeviceId}
+            disabled={devices.length === 0}
+            onChange={(e) => handleCameraChange(e.target.value)}
+            aria-label="Выбор камеры"
+          >
+            {devices.length === 0 ? (
+              <option value="">Камера не выбрана</option>
+            ) : (
+              devices.map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label}
+                </option>
+              ))
+            )}
+          </select>
+        </div>
+
+        <div className="m-scanner-viewport">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className="scanner-video"
+            style={{ display: status === 'active' ? 'block' : 'none' }}
+          />
+          {status === 'active' && (
+            <div className="scanner-reticle" aria-hidden="true">
+              <span className="scanner-corner tl" />
+              <span className="scanner-corner tr" />
+              <span className="scanner-corner bl" />
+              <span className="scanner-corner br" />
+            </div>
+          )}
+          {status !== 'active' && (
+            <div className="scanner-overlay-msg">
+              <VideoCameraOutlined style={{ fontSize: 32, color: '#1668dc', marginBottom: 10 }} />
+              <div>
+                {status === 'requesting'
+                  ? 'Запрос доступа к камере…'
+                  : 'Не удалось запустить камеру'}
+              </div>
+              {(status === 'denied' || status === 'unsupported') && (
+                <button
+                  type="button"
+                  className="pulse-btn"
+                  style={{ marginTop: 14 }}
+                  onClick={() => void startCamera(selectedDeviceId || undefined)}
+                >
+                  <ReloadOutlined />
+                  <span>Запросить камеру снова</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="scanner-card">
-      {/* Top #141414 band (~70px), matching official pulse.mirea.ru/scanner */}
       <div className="scanner-top-band" />
 
-      {/* Full-card-width #000000 camera viewport */}
       <div className="scanner-viewport">
         <video
           ref={videoRef}
@@ -162,9 +231,18 @@ export const ScannerView: React.FC = () => {
 
         {(status === 'denied' || status === 'unsupported') && (
           <div className="scanner-overlay-msg">
-            <VideoCameraOutlined style={{ fontSize: 32, color: 'rgba(255,255,255,0.45)', marginBottom: 10 }} />
+            <VideoCameraOutlined
+              style={{ fontSize: 32, color: 'rgba(255,255,255,0.45)', marginBottom: 10 }}
+            />
             <div style={{ fontWeight: 500 }}>Не удалось запустить камеру</div>
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 6, maxWidth: 380 }}>
+            <div
+              style={{
+                fontSize: 12,
+                color: 'rgba(255,255,255,0.45)',
+                marginTop: 6,
+                maxWidth: 380,
+              }}
+            >
               {errorText || 'Разрешите доступ к камере в настройках браузера и повторите попытку.'}
             </div>
             <button
@@ -187,7 +265,6 @@ export const ScannerView: React.FC = () => {
         )}
       </div>
 
-      {/* Bottom #141414 control bar with centered camera <select> */}
       <div className="scanner-bottom-bar">
         <select
           className="pulse-select scanner-camera-select"

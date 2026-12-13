@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BellOutlined,
   BgColorsOutlined,
+  CheckCircleOutlined,
   CheckOutlined,
   CloseOutlined,
   CreditCardOutlined,
@@ -9,11 +11,14 @@ import {
   FileTextOutlined,
   GlobalOutlined,
   HighlightOutlined,
+  HistoryOutlined,
   IdcardOutlined,
   InfoCircleOutlined,
   LogoutOutlined,
+  PushpinOutlined,
   RightOutlined,
   SafetyOutlined,
+  ScanOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -21,25 +26,137 @@ import { getQuickServiceById, QUICK_SERVICES } from '../data/quickServices';
 import { QuickServiceId, ThemeMode } from '../types';
 
 interface ProfileViewProps {
+  isMobile?: boolean;
   coloredTags: boolean;
   onToggleColoredTags: (next: boolean) => void;
   themeMode: ThemeMode;
   onChangeTheme: (mode: ThemeMode) => void;
   quickServiceId: QuickServiceId;
   onChangeQuickService: (id: QuickServiceId) => void;
+  scannerInNav?: boolean;
+  onToggleScannerInNav?: (next: boolean) => void;
+  pinBreadcrumbs?: boolean;
+  onTogglePinBreadcrumbs?: (next: boolean) => void;
   unreadNotificationsCount: number;
   onOpenNotifications: () => void;
   onOpenDigitalPass: () => void;
   onResetDemo: () => void;
 }
 
+type OpenMenuKey = 'theme' | 'tags' | 'quick' | null;
+
+interface PortalMenuProps {
+  anchorEl: HTMLElement | null;
+  open: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+}
+
+/**
+ * Renders dropdown menu in document.body via createPortal so parent cards
+ * NEVER clip it, auto-flips upward when near bottom of viewport, and supports
+ * internal wheel/touch scrolling (`max-height: 280px; overflow-y: auto`).
+ */
+const PortalDropdownMenu: React.FC<PortalMenuProps> = ({
+  anchorEl,
+  open,
+  onClose,
+  children,
+}) => {
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !anchorEl) return;
+
+    const updatePosition = () => {
+      const rect = anchorEl.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const spaceBelow = vh - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+      const flipUp = spaceBelow < 250 && spaceAbove > spaceBelow;
+
+      const width = Math.min(Math.max(rect.width, 240), vw - 24);
+      const left = Math.min(Math.max(12, rect.left), vw - width - 12);
+
+      if (flipUp) {
+        setPos({
+          bottom: vh - rect.top + 6,
+          left,
+          width,
+          maxHeight: Math.min(320, Math.max(180, spaceAbove - 12)),
+        });
+      } else {
+        setPos({
+          top: rect.bottom + 6,
+          left,
+          width,
+          maxHeight: Math.min(320, Math.max(180, spaceBelow - 12)),
+        });
+      }
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open, anchorEl]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (menuRef.current?.contains(target)) return;
+      if (anchorEl?.contains(target)) return;
+      onClose();
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [open, anchorEl, onClose]);
+
+  if (!open || !pos) return null;
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      className="profile-portal-menu"
+      style={{
+        position: 'fixed',
+        top: pos.top,
+        bottom: pos.bottom,
+        left: pos.left,
+        width: pos.width,
+        maxHeight: pos.maxHeight,
+      }}
+    >
+      {children}
+    </div>,
+    document.body
+  );
+};
+
 export const ProfileView: React.FC<ProfileViewProps> = ({
+  isMobile = false,
   coloredTags,
   onToggleColoredTags,
   themeMode,
   onChangeTheme,
   quickServiceId,
   onChangeQuickService,
+  scannerInNav = true,
+  onToggleScannerInNav,
+  pinBreadcrumbs = true,
+  onTogglePinBreadcrumbs,
   unreadNotificationsCount,
   onOpenNotifications,
   onOpenDigitalPass,
@@ -47,9 +164,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 }) => {
   const [lang, setLang] = useState(() => localStorage.getItem('pulse_lang') || 'Английский');
   const [stressSet, setStressSet] = useState(() => localStorage.getItem('pulse_stress') === 'true');
-  const [quickDropdownOpen, setQuickDropdownOpen] = useState(false);
-  const [themeDropdownOpen, setThemeDropdownOpen] = useState(false);
-  const [tagsDropdownOpen, setTagsDropdownOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<OpenMenuKey>(null);
+
+  const themeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const tagsBtnRef = useRef<HTMLButtonElement | null>(null);
+  const quickBtnRef = useRef<HTMLButtonElement | null>(null);
+
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [stressModalOpen, setStressModalOpen] = useState(false);
   const [infoModal, setInfoModal] = useState<{ title: string; body: string } | null>(null);
@@ -63,9 +183,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   return (
     <>
-      <div className="pulse-card">
+      <div className={isMobile ? 'm-profile-wrap' : 'pulse-card'}>
         <div className="pulse-card-header" style={{ marginBottom: 20 }}>
-          <h1 className="pulse-page-title">Профиль</h1>
+          <h1 className={isMobile ? 'm-page-title' : 'pulse-page-title'}>Профиль</h1>
           <div className="pulse-header-actions">
             <button
               type="button"
@@ -128,7 +248,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             onClick={() => setStressModalOpen(true)}
           >
             <span className="profile-row-left">
-              <HighlightOutlined className="profile-row-icon" />
+              <span style={{ position: 'relative', display: 'inline-flex' }}>
+                <HighlightOutlined className="profile-row-icon" />
+                {!stressSet && <span className="pulse-btn-red-dot" style={{ top: -2, right: -1 }} />}
+              </span>
               <span>Настройка ударений</span>
             </span>
             <span className="profile-row-right">
@@ -165,7 +288,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           )}
         </div>
 
-        {/* 2-Column Settings Grid */}
+        {/* Settings Grid (2-col on desktop, stacked 1-col on mobile) */}
         <div className="detail-two-col">
           {/* Left Column */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -179,178 +302,161 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             </div>
 
-            {/* Appearance & Quick Access Card */}
-            <div className="profile-group-box" style={{ overflow: 'visible' }}>
-              {/* Theme dropdown */}
-              <div className="profile-dropdown-host">
-                <button
-                  type="button"
-                  className="profile-list-row is-clickable"
-                  onClick={() => {
-                    setThemeDropdownOpen((v) => !v);
-                    setTagsDropdownOpen(false);
-                    setQuickDropdownOpen(false);
-                  }}
-                >
-                  <span className="profile-row-left">
-                    <BgColorsOutlined className="profile-row-icon" />
-                    <span>Тема оформления</span>
-                  </span>
-                  <span className="profile-row-right">
-                    <span>{themeLabel}</span>
-                    <span style={{ fontSize: 12 }}>⌄</span>
-                  </span>
-                </button>
-                {themeDropdownOpen && (
-                  <div className="profile-pop-menu">
-                    {(
-                      [
-                        { id: 'light', label: 'Светлая' },
-                        { id: 'dark', label: 'Тёмная' },
-                        { id: 'system', label: 'Системная' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        className={`profile-pop-item ${themeMode === opt.id ? 'is-active' : ''}`}
-                        onClick={() => {
-                          onChangeTheme(opt.id);
-                          setThemeDropdownOpen(false);
-                        }}
-                      >
-                        <span>{opt.label}</span>
-                        {themeMode === opt.id && <CheckOutlined style={{ fontSize: 12 }} />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Attendance tags dropdown */}
-              <div className="profile-dropdown-host">
-                <button
-                  type="button"
-                  className="profile-list-row is-clickable"
-                  onClick={() => {
-                    setTagsDropdownOpen((v) => !v);
-                    setThemeDropdownOpen(false);
-                    setQuickDropdownOpen(false);
-                  }}
-                >
+            {isMobile && (
+              <button
+                type="button"
+                className="profile-group-box profile-excuse-card"
+                onClick={() =>
+                  setInfoModal({
+                    title: 'Уважительные отсутствия',
+                    body: 'Последняя загруженная медицинская справка действует до 23.05.2026 (шифр студента 24Т0752). Подать новую справку можно через Студенческий офис.',
+                  })
+                }
+              >
+                <div className="profile-list-row" style={{ borderBottom: 'none', paddingBottom: 8 }}>
                   <span className="profile-row-left">
                     <FileTextOutlined className="profile-row-icon" />
-                    <span>Отметки посещения</span>
+                    <span style={{ fontWeight: 500 }}>Уважительные отсутствия</span>
                   </span>
-                  <span className="profile-row-right">
-                    <span>{coloredTags ? 'Цветные' : 'Монохромные'}</span>
-                    <span style={{ fontSize: 12 }}>⌄</span>
-                  </span>
-                </button>
-                {tagsDropdownOpen && (
-                  <div className="profile-pop-menu">
+                  <RightOutlined style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary)' }} />
+                </div>
+                <div className="profile-excuse-meta">
+                  <div>
+                    <div className="profile-excuse-label">Последняя справка</div>
+                    <div className="profile-excuse-val">до 23.05.2026</div>
+                  </div>
+                  <div>
+                    <div className="profile-excuse-label">Шифр студента</div>
+                    <div className="profile-excuse-val">24Т0752</div>
+                  </div>
+                </div>
+              </button>
+            )}
+
+            {/* Appearance & Quick Access Card */}
+            <div className="profile-group-box">
+              {/* Theme dropdown */}
+              <button
+                ref={themeBtnRef}
+                type="button"
+                className={`profile-list-row is-clickable ${openMenu === 'theme' ? 'is-open-row' : ''}`}
+                onClick={() => setOpenMenu((m) => (m === 'theme' ? null : 'theme'))}
+              >
+                <span className="profile-row-left">
+                  <BgColorsOutlined className="profile-row-icon" />
+                  <span>Тема оформления</span>
+                </span>
+                <span className="profile-row-right">
+                  <span>{themeLabel}</span>
+                  <span style={{ fontSize: 12 }}>⌄</span>
+                </span>
+              </button>
+
+              {/* Attendance tags dropdown */}
+              <button
+                ref={tagsBtnRef}
+                type="button"
+                className={`profile-list-row is-clickable ${openMenu === 'tags' ? 'is-open-row' : ''}`}
+                onClick={() => setOpenMenu((m) => (m === 'tags' ? null : 'tags'))}
+              >
+                <span className="profile-row-left">
+                  <FileTextOutlined className="profile-row-icon" />
+                  <span>Отметки посещения</span>
+                </span>
+                <span className="profile-row-right">
+                  <span>{coloredTags ? 'Цветные' : 'Монохромные'}</span>
+                  <span style={{ fontSize: 12 }}>⌄</span>
+                </span>
+              </button>
+
+              {/* Quick Access dropdown — ALL 7 INTERNAL SERVICES via Portal */}
+              <button
+                ref={quickBtnRef}
+                type="button"
+                className={`profile-list-row is-clickable ${openMenu === 'quick' ? 'is-open-row' : ''}`}
+                onClick={() => setOpenMenu((m) => (m === 'quick' ? null : 'quick'))}
+              >
+                <span className="profile-row-left">
+                  <span className="profile-row-icon">{activeQuick.icon}</span>
+                  <span>Быстрый доступ</span>
+                </span>
+                <span className="profile-row-right">
+                  <span>{activeQuick.title}</span>
+                  <span style={{ fontSize: 12 }}>⌄</span>
+                </span>
+              </button>
+
+              {/* Mobile-exclusive switches matching live pulse.mirea.ru */}
+              {isMobile && (
+                <>
+                  <div className="profile-list-row">
+                    <span className="profile-row-left">
+                      <ScanOutlined className="profile-row-icon" />
+                      <span>Сканер в нижнем меню</span>
+                    </span>
                     <button
                       type="button"
-                      className={`profile-pop-item ${coloredTags ? 'is-active' : ''}`}
-                      onClick={() => {
-                        onToggleColoredTags(true);
-                        setTagsDropdownOpen(false);
-                      }}
+                      role="switch"
+                      aria-checked={scannerInNav}
+                      className={`m-ant-switch ${scannerInNav ? 'is-checked' : ''}`}
+                      onClick={() => onToggleScannerInNav?.(!scannerInNav)}
                     >
-                      <span>Цветные</span>
-                      {coloredTags && <CheckOutlined style={{ fontSize: 12 }} />}
+                      <span className="m-ant-switch-handle" />
                     </button>
+                  </div>
+
+                  <div className="profile-list-row">
+                    <span className="profile-row-left">
+                      <PushpinOutlined className="profile-row-icon" />
+                      <span>Закрепить цепочку навигации</span>
+                    </span>
                     <button
                       type="button"
-                      className={`profile-pop-item ${!coloredTags ? 'is-active' : ''}`}
-                      onClick={() => {
-                        onToggleColoredTags(false);
-                        setTagsDropdownOpen(false);
-                      }}
+                      role="switch"
+                      aria-checked={pinBreadcrumbs}
+                      className={`m-ant-switch ${pinBreadcrumbs ? 'is-checked' : ''}`}
+                      onClick={() => onTogglePinBreadcrumbs?.(!pinBreadcrumbs)}
                     >
-                      <span>Монохромные</span>
-                      {!coloredTags && <CheckOutlined style={{ fontSize: 12 }} />}
+                      <span className="m-ant-switch-handle" />
                     </button>
                   </div>
-                )}
-              </div>
-
-              {/* Quick Access dropdown — ALL 7 INTERNAL SERVICES */}
-              <div className="profile-dropdown-host">
-                <button
-                  type="button"
-                  className={`profile-list-row is-clickable ${quickDropdownOpen ? 'is-open-row' : ''}`}
-                  onClick={() => {
-                    setQuickDropdownOpen((v) => !v);
-                    setThemeDropdownOpen(false);
-                    setTagsDropdownOpen(false);
-                  }}
-                >
-                  <span className="profile-row-left">
-                    <span className="profile-row-icon">{activeQuick.icon}</span>
-                    <span>Быстрый доступ</span>
-                  </span>
-                  <span className="profile-row-right">
-                    <span>{activeQuick.title}</span>
-                    <span style={{ fontSize: 12 }}>⌄</span>
-                  </span>
-                </button>
-
-                {quickDropdownOpen && (
-                  <div className="profile-pop-menu">
-                    {QUICK_SERVICES.map((srv) => (
-                      <button
-                        key={srv.id}
-                        type="button"
-                        className={`profile-pop-item ${quickServiceId === srv.id ? 'is-active' : ''}`}
-                        onClick={() => {
-                          onChangeQuickService(srv.id);
-                          setQuickDropdownOpen(false);
-                        }}
-                      >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                          {srv.icon}
-                          <span>{srv.title}</span>
-                        </span>
-                        {quickServiceId === srv.id && <CheckOutlined style={{ fontSize: 12 }} />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                </>
+              )}
             </div>
           </div>
 
           {/* Right Column */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <button
-              type="button"
-              className="profile-group-box profile-excuse-card"
-              onClick={() =>
-                setInfoModal({
-                  title: 'Уважительные отсутствия',
-                  body: 'Последняя загруженная медицинская справка действует до 23.05.2026 (шифр студента 24Т0752). Подать новую справку можно через Студенческий офис.',
-                })
-              }
-            >
-              <div className="profile-list-row" style={{ borderBottom: 'none', paddingBottom: 8 }}>
-                <span className="profile-row-left">
-                  <FileTextOutlined className="profile-row-icon" />
-                  <span style={{ fontWeight: 500 }}>Уважительные отсутствия</span>
-                </span>
-                <RightOutlined style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary)' }} />
-              </div>
-              <div className="profile-excuse-meta">
-                <div>
-                  <div className="profile-excuse-label">Последняя справка</div>
-                  <div className="profile-excuse-val">до 23.05.2026</div>
+            {!isMobile && (
+              <button
+                type="button"
+                className="profile-group-box profile-excuse-card"
+                onClick={() =>
+                  setInfoModal({
+                    title: 'Уважительные отсутствия',
+                    body: 'Последняя загруженная медицинская справка действует до 23.05.2026 (шифр студента 24Т0752). Подать новую справку можно через Студенческий офис.',
+                  })
+                }
+              >
+                <div className="profile-list-row" style={{ borderBottom: 'none', paddingBottom: 8 }}>
+                  <span className="profile-row-left">
+                    <FileTextOutlined className="profile-row-icon" />
+                    <span style={{ fontWeight: 500 }}>Уважительные отсутствия</span>
+                  </span>
+                  <RightOutlined style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary)' }} />
                 </div>
-                <div>
-                  <div className="profile-excuse-label">Шифр студента</div>
-                  <div className="profile-excuse-val">24Т0752</div>
+                <div className="profile-excuse-meta">
+                  <div>
+                    <div className="profile-excuse-label">Последняя справка</div>
+                    <div className="profile-excuse-val">до 23.05.2026</div>
+                  </div>
+                  <div>
+                    <div className="profile-excuse-label">Шифр студента</div>
+                    <div className="profile-excuse-val">24Т0752</div>
+                  </div>
                 </div>
-              </div>
-            </button>
+              </button>
+            )}
 
             <div className="profile-group-box">
               <button
@@ -418,14 +524,43 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </span>
                 <RightOutlined style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary)' }} />
               </button>
+            </div>
+
+            <div className="profile-group-box">
+              <button
+                type="button"
+                className="profile-list-row is-clickable"
+                onClick={() =>
+                  setInfoModal({
+                    title: 'История изменений (1.10.1+12074)',
+                    body: '• Интерактивная карта кампусов с маршрутизацией\n• Проектная зона В-78 и бронирование оборудования\n• Мобильная навигация с быстрым QR-сканером\n• Поддержка светлой и тёмной темы оформления',
+                  })
+                }
+              >
+                <span className="profile-row-left">
+                  <HistoryOutlined className="profile-row-icon" />
+                  <span>История изменений</span>
+                </span>
+                <RightOutlined style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary)' }} />
+              </button>
 
               <div className="profile-list-row">
                 <span className="profile-row-left">
                   <InfoCircleOutlined className="profile-row-icon" />
                   <span>Версия</span>
                 </span>
-                <span style={{ fontFamily: 'var(--ant-font-mono)', fontSize: 13, color: 'var(--ant-color-text-tertiary)' }}>
-                  1.10.1+12074
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontFamily: 'var(--ant-font-mono)',
+                    fontSize: 13,
+                    color: 'var(--ant-color-text-secondary)',
+                  }}
+                >
+                  <span>1.10.1+12074</span>
+                  <CheckCircleOutlined style={{ color: '#49aa19', fontSize: 15 }} />
                 </span>
               </div>
             </div>
@@ -443,7 +578,88 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
       </div>
 
-      {/* Exact Student Card Modal (from live screenshot) */}
+      {/* Portal Dropdowns (never clipped, auto-flip upward, scrollable) */}
+      <PortalDropdownMenu
+        anchorEl={themeBtnRef.current}
+        open={openMenu === 'theme'}
+        onClose={() => setOpenMenu(null)}
+      >
+        {(
+          [
+            { id: 'light', label: 'Светлая' },
+            { id: 'dark', label: 'Тёмная' },
+            { id: 'system', label: 'Системная' },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={`profile-pop-item ${themeMode === opt.id ? 'is-active' : ''}`}
+            onClick={() => {
+              onChangeTheme(opt.id);
+              setOpenMenu(null);
+            }}
+          >
+            <span>{opt.label}</span>
+            {themeMode === opt.id && <CheckOutlined style={{ fontSize: 12 }} />}
+          </button>
+        ))}
+      </PortalDropdownMenu>
+
+      <PortalDropdownMenu
+        anchorEl={tagsBtnRef.current}
+        open={openMenu === 'tags'}
+        onClose={() => setOpenMenu(null)}
+      >
+        <button
+          type="button"
+          className={`profile-pop-item ${coloredTags ? 'is-active' : ''}`}
+          onClick={() => {
+            onToggleColoredTags(true);
+            setOpenMenu(null);
+          }}
+        >
+          <span>Цветные</span>
+          {coloredTags && <CheckOutlined style={{ fontSize: 12 }} />}
+        </button>
+        <button
+          type="button"
+          className={`profile-pop-item ${!coloredTags ? 'is-active' : ''}`}
+          onClick={() => {
+            onToggleColoredTags(false);
+            setOpenMenu(null);
+          }}
+        >
+          <span>Монохромные</span>
+          {!coloredTags && <CheckOutlined style={{ fontSize: 12 }} />}
+        </button>
+      </PortalDropdownMenu>
+
+      <PortalDropdownMenu
+        anchorEl={quickBtnRef.current}
+        open={openMenu === 'quick'}
+        onClose={() => setOpenMenu(null)}
+      >
+        {QUICK_SERVICES.map((srv) => (
+          <button
+            key={srv.id}
+            type="button"
+            className={`profile-pop-item ${quickServiceId === srv.id ? 'is-active' : ''}`}
+            onClick={() => {
+              onChangeQuickService(srv.id);
+              setOpenMenu(null);
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              {srv.icon}
+              <span>{srv.title}</span>
+            </span>
+            {quickServiceId === srv.id && <CheckOutlined style={{ fontSize: 12 }} />}
+          </button>
+        ))}
+      </PortalDropdownMenu>
+
+      {/* Exact Student Card Modal */}
       {cardModalOpen && (
         <div
           className="pulse-modal-backdrop"
@@ -563,7 +779,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <CloseOutlined />
               </button>
             </div>
-            <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--ant-color-text-secondary)' }}>
+            <p
+              style={{
+                margin: '0 0 16px',
+                fontSize: 14,
+                color: 'var(--ant-color-text-secondary)',
+                whiteSpace: 'pre-line',
+              }}
+            >
               {infoModal.body}
             </p>
             <button
