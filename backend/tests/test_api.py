@@ -7,3 +7,17 @@ def test_catalog(client, catalog):
     assert client.get("/api/events?subject=Other").json() == []
     assert client.get("/api/events/e").json()["stages"][1]["dueAt"] is None
     assert client.get("/api/events/unknown").status_code == 404
+
+
+student = {"X-API-Key": "demo-student"}
+staff = {"X-API-Key": "demo-staff"}
+join = "/api/events/e/participation"
+
+
+def test_join(client, catalog):
+    assert client.post(join, headers=staff).status_code == 403
+    for created in [True, False]:
+        assert client.post(join, headers=student).json()["created"] is created
+    url = "/api/staff/notifications"
+    assert client.get(url, headers=student).status_code == 403
+    assert len(client.get(url, headers=staff).json()) == 1
