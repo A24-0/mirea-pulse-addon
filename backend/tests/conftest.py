@@ -25,3 +25,20 @@ def client(monkeypatch, tmp_path):
         finally:
             app.dependency_overrides.clear()
             tx.rollback()
+
+
+@pytest.fixture
+def catalog(client):
+    from sqlalchemy import text
+
+    from app.db import connection
+    from app.main import app
+
+    db = app.dependency_overrides[connection]()
+    db.execute(
+        text(
+            """INSERT INTO events VALUES ('e','Код','Проект','Вуз','https://example.org',NULL,now()+interval '1 day',ARRAY['SQL'],NULL)"""
+        )
+    )
+    db.execute(text("""INSERT INTO stages VALUES ('e','1','Сдача',now()),('e','2','Финал',NULL)"""))
+    return db
