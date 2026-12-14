@@ -284,7 +284,7 @@ export function SubjectRoadmapModal({
                               href={link}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="pulse-btn pulse-btn-primary compact-roadmap-sdo"
+                              className="pulse-btn compact-roadmap-sdo"
                               data-testid="roadmap-sdo-link"
                             >
                               Открыть в СДО <ExportOutlined />

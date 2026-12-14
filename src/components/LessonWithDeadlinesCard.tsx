@@ -4,7 +4,6 @@ import {
   ClockCircleOutlined,
   DownOutlined,
   ExclamationCircleOutlined,
-  NodeIndexOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import { AlignedDeadline, AttendanceStatus, LessonItem, LessonType } from '../types';
@@ -117,7 +116,6 @@ export const LessonWithDeadlinesCard: React.FC<LessonWithDeadlinesCardProps> = (
             onClick={() => onOpenRoadmap(lesson.subject)}
           >
             {lesson.subject}
-            <NodeIndexOutlined className="lesson-subject-icon" aria-hidden="true" />
           </button>
         ) : (
           lesson.subject
