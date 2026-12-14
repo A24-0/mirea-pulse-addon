@@ -1,38 +1,41 @@
 import json
 import os
-from functools import lru_cache
 
 import httpx
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import text
 
+from .inference import Pending, inference
 from .db import connection
 from .events import columns
 from .roles import student
 
 router = APIRouter()
 base = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
-timeout = float(os.getenv("MODEL_TIMEOUT", "75"))
+timeout = float(os.getenv("MODEL_TIMEOUT", "240"))
 model_errors = (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError)
 
 
 def ask(path, **body):
-    if os.getenv("PULSE_CPU_ONLY") == "1":
+    if os.getenv("PULSE_CPU_ONLY", "1") == "1":
         body.setdefault("options", {}).update(num_gpu=0, num_thread=3)
+    body["keep_alive"] = "20m"
     response = httpx.post(f"{base}/api/{path}", json=body, timeout=httpx.Timeout(timeout, connect=2), trust_env=False)
     response.raise_for_status()
     return response.json()
 
 
-@lru_cache(maxsize=64)
+@inference
 def vector(content):
-    result = ask("embed", model="bge-m3", input=content)["embeddings"][0]
-    if len(result) != 1024:
+    batch = isinstance(content, tuple)
+    values = ask("embed", model="bge-m3", input=content)["embeddings"]
+    if len(values) != (len(content) if batch else 1) or any(len(v) != 1024 for v in values):
         raise ValueError("Неверная размерность")
-    return json.dumps(result, allow_nan=False)
+    encoded = [json.dumps(v, allow_nan=False) for v in values]
+    return encoded if batch else encoded[0]
 
 
-@lru_cache(maxsize=64)
+@inference
 def select_evidence(profile, choices):
     if not choices:
         return []
@@ -86,6 +89,7 @@ def evidence(row, subjects, interests):
 
 @router.get("/me/recommendations")
 def recommend(
+    response: Response,
     direction: str = Query(default="", max_length=150),
     subjects: list[str] = Query(default=[]),
     interests: list[str] = Query(default=[]),
@@ -111,29 +115,36 @@ def recommend(
             missing = (
                 db.execute(
                     text(
-                        "SELECT id,title,description,subjects FROM events WHERE embedding IS NULL AND ends_at>now()"
+                        "SELECT id,title,description,subjects FROM events WHERE embedding IS NULL AND ends_at>now() ORDER BY id"
                     )
                 )
                 .mappings()
                 .all()
             )
-            for row in missing:
-                content = " ".join([row["title"], row["description"], *row["subjects"]])
+            texts = tuple(" ".join([r["title"], r["description"], *r["subjects"]]) for r in missing)
+            vectors = []
+            for start in range(0, len(texts), 8):
+                batch = texts[start:start + 8]
+                vectors.extend([vector(batch[0])] if len(batch) == 1 else vector(batch))
+            query = vector(profile)
+            for row, value in zip(missing, vectors):
                 db.execute(
                     text(
-                        "UPDATE events SET embedding=CAST(:v AS vector) WHERE id=:id AND description=:description AND embedding IS NULL"
+                        "UPDATE events SET embedding=CAST(:v AS vector) WHERE id=:id AND description=:description AND title=:title AND subjects=:subjects AND embedding IS NULL"
                     ),
-                    dict(v=vector(content), id=row["id"], description=row["description"]),
+                    dict(v=value, title=row["title"], subjects=row["subjects"], id=row["id"], description=row["description"]),
                 )
             scores = dict(
                 db.execute(
                     text(
                         "SELECT id,1-(embedding <=> CAST(:v AS vector)) FROM events WHERE ends_at>now() AND embedding IS NOT NULL"
                     ),
-                    dict(v=vector(profile)),
+                    dict(v=query),
                 ).all()
             )
             mode = "vector"
+        except Pending:
+            response.headers["X-RAG-Status"] = "pending"
         except model_errors:
             pass
     ranked = []
@@ -170,6 +181,8 @@ def recommend(
         try:
             indices = select_evidence(profile, tuple(r[2] for r in best))
             mode = "rag"
+        except Pending:
+            response.headers["X-RAG-Status"] = "pending"
         except model_errors:
             pass
     return [

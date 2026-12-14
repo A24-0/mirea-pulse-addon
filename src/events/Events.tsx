@@ -83,7 +83,7 @@ function Saved({event, active, toggle}: {event: Entry; active: boolean; toggle: 
 function StudentEvents({ path, go }: { path: string; go: Go }) {
   const mine = useApi<string[]>('/me/participations');
   const certs = useApi<Certificate[]>('/me/certificates');
-  const { picks, failed, chosen, apply, direction, actual } = usePicks();
+  const { picks, failed, refining, chosen, apply, direction, actual } = usePicks();
   const [field, setField] = useState(direction);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(chosen);
@@ -372,6 +372,8 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
             <small>
               {failed && filter === 0
                 ? 'ИИ недоступен · МСК'
+                : refining && filter === 0
+                  ? 'Уточняем подборку · МСК'
                 : picks?.[0]?.mode === 'subjects'
                   ? 'По предметам · МСК'
                   : picks?.[0]?.mode === 'rag' ? 'RAG · время МСК' : picks?.[0]?.mode === 'vector' ? 'По смыслу · МСК' : 'Время МСК'}

@@ -120,7 +120,7 @@ export function useApi<T>(path: string, enabled = true) {
   }, [path, enabled]);
   return { data, error, refresh: () => setSeq((n) => n + 1) };
 }
-const requests = new Map<string, Promise<Entry[]>>();
+const requests = new Map<string, Promise<{ rows: Entry[]; pending: boolean }>>();
 export function usePicks() {
   const access = useEventAccess();
   const actual = useContext(EventSubjects);
@@ -131,10 +131,12 @@ export function usePicks() {
   const [chosen, setChosen] = useState(() => savedTopics(key));
   const [picks, setPicks] = useState<Entry[]>();
   const [failed, setFailed] = useState(false);
+  const [refining, setRefining] = useState(false);
   useEffect(() => {
     let alive = true;
     if (!access) return;
     setPicks(undefined);
+    setRefining(false);
     setFailed(false);
     const params = new URLSearchParams();
     if (direction) params.set('direction', direction);
@@ -147,24 +149,33 @@ export function usePicks() {
       const cacheKey = key + path;
       const current = requests.get(cacheKey);
       if (current) return current;
-      const job = api<Entry[]>(path).finally(() => requests.delete(cacheKey));
+      const job = request(path)
+        .then(async res => ({
+          rows: (await res.json()) as Entry[],
+          pending: res.headers.get('X-RAG-Status') === 'pending',
+        }))
+        .finally(() => requests.delete(cacheKey));
       requests.set(cacheKey, job);
       return job;
     }
-    let refined = false;
-    load(url + '&models=false').then(rows => {
-      if (alive && !refined) setPicks(rows);
-    }).catch(() => {});
-    const timer = window.setTimeout(() => {
-      load(url).then(rows => {
-        if (alive) {
-          refined = true;
-          setPicks(rows);
+    let timer: number | undefined;
+    async function refine(delay: number, attempts = 0) {
+      try {
+        const { rows, pending } = await load(url);
+        if (!alive) return;
+        setPicks(rows);
+        setRefining(pending && attempts < 90);
+        if (pending && attempts < 90) {
+          timer = window.setTimeout(() => refine(Math.min(delay * 2, 10000), attempts + 1), delay);
         }
-      }).catch(() => {
-        if (alive) setFailed(true);
-      });
-    }, 500);
+      } catch {
+        if (alive) {
+          setRefining(false);
+          setFailed(true);
+        }
+      }
+    }
+    void refine(1000);
     return () => {
       alive = false;
       window.clearTimeout(timer);
@@ -176,5 +187,5 @@ export function usePicks() {
     localStorage.setItem(key, next.join(','));
     setChosen(next);
   }
-  return { picks, failed, chosen, apply, direction, actual };
+  return { picks, failed, refining, chosen, apply, direction, actual };
 }
