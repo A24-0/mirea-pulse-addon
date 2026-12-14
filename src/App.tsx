@@ -101,7 +101,9 @@ function normalizeInitialLocation(): string {
   const { pathname, search } = window.location;
   const todayIso = getTodayMskIso();
   if (pathname === '/' || pathname === '/lessons') {
-    const target = `/lessons/visiting-logs?date=${todayIso}`;
+    const params = new URLSearchParams(search);
+    if (!params.has('date')) params.set('date', todayIso);
+    const target = `/lessons/visiting-logs?${params}`;
     window.history.replaceState(null, '', target);
     return target;
   }
@@ -150,14 +152,6 @@ export function App() {
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<AuthModalTab>('demo');
-  const [roadmapSubject, setRoadmapSubject] = useState<string | null>(null);
-
-  const handleOpenRoadmap = useCallback((subject: string) => {
-    const clean = subject.trim();
-    if (!clean) return;
-    setRoadmapSubject(clean);
-  }, []);
-
   // Guest fallback prefs (only used when unauthenticated)
   const [guestActiveGroup, setGuestActiveGroup] = useState('ЭФБО-13-24');
   const [guestSavedSchedules, setGuestSavedSchedules] = useState<SavedSchedule[]>([
@@ -202,6 +196,30 @@ export function App() {
   // Live Smart Deadlines state
   const [periodDeadlines, setPeriodDeadlines] = useState<AlignedDeadline[]>([]);
   const [calendarDeadlines, setCalendarDeadlines] = useState<AlignedDeadline[]>([]);
+  const roadmapParams = new URL(route, 'http://localhost').searchParams;
+  const roadmapSubjectId = roadmapParams.get('subjectId') || undefined;
+  const roadmapSubject = roadmapParams.get('subject') ?? (roadmapSubjectId ? '' : null);
+  const handleOpenRoadmap = useCallback((subject: string) => {
+    const clean = subject.trim();
+    if (!clean) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('subject', clean);
+    const course = calendarDeadlines.find(item => item.subjectName === clean && item.courseId);
+    if (course?.courseId) url.searchParams.set('subjectId', String(course.courseId));
+    else url.searchParams.delete('subjectId');
+    const next = url.pathname + url.search;
+    window.history.pushState(null, '', next);
+    setRoute(next);
+  }, [calendarDeadlines]);
+  const handleCloseRoadmap = useCallback(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('subject');
+    url.searchParams.delete('subjectId');
+    const next = url.pathname + url.search;
+    window.history.pushState(null, '', next);
+    setRoute(next);
+  }, []);
+
   const [deadlinesCache, setDeadlinesCache] = useState<DeadlinesCacheMeta | null>(null);
   const [studentSummary, setStudentSummary] = useState<StudentSubmissionSummary | null>(null);
   const [undatedCount, setUndatedCount] = useState(0);
@@ -1034,12 +1052,14 @@ export function App() {
   );
 
   const roadmapModalElement =
-    roadmapSubject !== null ? (
+    roadmapSubject !== null && authChecked && !authModalOpen ? (
       <SubjectRoadmapModal
+        key={roadmapSubject + ':' + (authUser?.id ?? 'guest')}
         subject={roadmapSubject}
+        subjectId={roadmapSubjectId}
         activeGroup={activeGroup}
         isMobile={isMobile}
-        onClose={() => setRoadmapSubject(null)}
+        onClose={handleCloseRoadmap}
       />
     ) : null;
 

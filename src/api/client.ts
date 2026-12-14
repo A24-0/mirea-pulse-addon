@@ -239,11 +239,13 @@ export async function syncSdo(payload?: {
 export async function getSubjectRoadmap(params: {
   group?: string;
   subject: string;
+  subjectId?: string;
   signal?: AbortSignal;
 }): Promise<SubjectRoadmapResponse> {
   const sp = new URLSearchParams();
   if (params.group) sp.set('group', params.group);
   sp.set('subject', params.subject);
+  if (params.subjectId) sp.set('subjectId', params.subjectId);
   return request<SubjectRoadmapResponse>(`/api/subjects/roadmap?${sp.toString()}`, {
     signal: params.signal,
     clearAuthOn401: false,

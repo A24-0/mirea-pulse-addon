@@ -64,11 +64,11 @@ func (s *roadmapStubSdo) Collect(_ context.Context, _ string, _ []int64, _ time.
 
 func TestClassifyRoadmapNode(t *testing.T) {
 	cases := []struct {
-		name       string
-		dl         domain.AlignedDeadline
-		wantTier   string
-		wantKind   string
-		wantLabel  string
+		name      string
+		dl        domain.AlignedDeadline
+		wantTier  string
+		wantKind  string
+		wantLabel string
 	}{
 		{
 			name:      "KR milestone",
@@ -404,7 +404,7 @@ func TestSubjectRoadmapEndpoint(t *testing.T) {
 
 	// Expected 6 nodes (archived_stale_sdo excluded, undated_sdo included):
 	// Stage 1: ПР №1 (step) -> ЛАБ 2 (step) -> КР №1 (milestone)
-	// Stage 2: ПР №3 (step) -> Тест (undated step) -> КР №2 (milestone)
+	// Stage 2: ПР №3 (step) -> КР №2 (milestone), undated quiz last
 	wantOrder := []struct {
 		modID      string
 		tier       string
@@ -418,8 +418,8 @@ func TestSubjectRoadmapEndpoint(t *testing.T) {
 		{"mod-lab2", "step", "lab", 1, domain.DeadlineStatusSubmitted, false, "ЛАБ 2"},
 		{"mod-kr1", "milestone", "kr", 1, domain.DeadlineStatusSubmitted, false, "КР №1"},
 		{"mod-pr3", "step", "practice", 2, domain.DeadlineStatusUpcoming, true, "ПР №3"},
-		{"mod-undated-quiz", "step", "quiz", 2, domain.DeadlineStatusSubmitted, false, "Тест"},
 		{"mod-kr2", "milestone", "kr", 2, domain.DeadlineStatusUpcoming, false, "КР №2"},
+		{"mod-undated-quiz", "step", "quiz", 3, domain.DeadlineStatusSubmitted, false, "Тест"},
 	}
 
 	if len(respA.Nodes) != len(wantOrder) {
@@ -441,7 +441,7 @@ func TestSubjectRoadmapEndpoint(t *testing.T) {
 		t.Fatalf("unexpected student A summary: %+v", respA)
 	}
 
-	// 4. Authenticated Student B: must NOT see Student A's submissions; first node (mod-pr1) is currentNext, undated quiz is "upcoming".
+	// 4. Authenticated Student B: must NOT see Student A's submissions; nearest upcoming node is mod-pr3, undated quiz is "upcoming".
 	rec = doReq(t, h, http.MethodGet, path, "tok-"+userB.ID, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("student B roadmap: expected 200, got %d (%s)", rec.Code, rec.Body.String())
@@ -457,8 +457,8 @@ func TestSubjectRoadmapEndpoint(t *testing.T) {
 	for i, n := range respB.Nodes {
 		if n.IsCurrentNext {
 			nextCount++
-			if i != 0 || n.SdoModID != "mod-pr1" {
-				t.Fatalf("student B: expected isCurrentNext on index 0 (mod-pr1), got index %d (%s)", i, n.SdoModID)
+			if i != 3 || n.SdoModID != "mod-pr3" {
+				t.Fatalf("student B: expected nearest upcoming on index 3 (mod-pr3), got index %d (%s)", i, n.SdoModID)
 			}
 		}
 		if n.SdoModID == "mod-undated-quiz" && n.Status != domain.DeadlineStatusUpcoming {
@@ -473,89 +473,32 @@ func TestSubjectRoadmapEndpoint(t *testing.T) {
 	}
 }
 
-func TestPksRoadmapHasFullMilestonesAndSemesterPracticeSteps(t *testing.T) {
+func TestPksRoadmapUsesOnlyActualSdoAssignments(t *testing.T) {
 	now := time.Date(2026, time.December, 14, 12, 0, 0, 0, config.MoscowLoc)
 	srv, cleanup := newTestServer(t, now)
 	defer cleanup()
-	h := srv.Handler()
-
 	for _, group := range []string{"ЭФБО-13-24", "ЭФБО-17-24"} {
-		t.Run(group, func(t *testing.T) {
-			path := "/api/subjects/roadmap?group=" + url.QueryEscape(group) +
-				"&subject=" + url.QueryEscape("Программирование корпоративных систем")
-			rec := doReq(t, h, http.MethodGet, path, "", nil)
-			if rec.Code != http.StatusOK {
-				t.Fatalf("%s roadmap failed (%d): %s", group, rec.Code, rec.Body.String())
+		rec := doReq(t, srv.Handler(), http.MethodGet, "/api/subjects/roadmap?group="+url.QueryEscape(group)+"&subjectId=18688", "", nil)
+		if rec.Code != 200 {
+			t.Fatalf("roadmap: %d %s", rec.Code, rec.Body.String())
+		}
+		var resp domain.SubjectRoadmapResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if resp.SubjectID != "18688" || resp.TotalNodes == 0 {
+			t.Fatalf("unexpected roadmap: %+v", resp)
+		}
+		for i, n := range resp.Nodes {
+			if n.AlignmentReason == "schedule_session_step" || strings.Contains(n.SdoModID, "lesson-step:") {
+				t.Fatalf("synthesized assignment: %+v", n)
 			}
-
-			var resp domain.SubjectRoadmapResponse
-			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-				t.Fatalf("%s decode roadmap: %v", group, err)
+			if !strings.Contains(n.SdoURL, "/mod/") {
+				t.Fatalf("assignment needs its own SDO link: %s", n.SdoURL)
 			}
-
-			if resp.CourseID != 18688 {
-				t.Fatalf("%s expected courseId=18688, got %d", group, resp.CourseID)
+			if i > 0 && compareOptionalTimes(roadmapSortTime(resp.Nodes[i-1].AlignedDeadline), roadmapSortTime(n.AlignedDeadline)) > 0 {
+				t.Fatal("not ordered by deadline")
 			}
-			if resp.TotalNodes < 12 || len(resp.Nodes) != resp.TotalNodes {
-				t.Fatalf("%s expected full semester roadmap (totalNodes >= 12), got totalNodes=%d len=%d", group, resp.TotalNodes, len(resp.Nodes))
-			}
-			if resp.MilestonesTotal != 4 {
-				t.Fatalf("%s expected 4 KR milestones, got %d", group, resp.MilestonesTotal)
-			}
-
-			krIdx := make(map[string]int)
-			quizIdx := -1
-			practiceStepCount := 0
-			nextCount := 0
-
-			for i, n := range resp.Nodes {
-				if n.IsCurrentNext {
-					nextCount++
-				}
-				if n.NodeTier == "milestone" && n.StepKind == "kr" {
-					krIdx[n.ShortLabel] = i
-					if !strings.Contains(n.SdoURL, "/mod/assign/view.php?id=") {
-						t.Fatalf("%s milestone %q has invalid SdoURL %q", group, n.ShortLabel, n.SdoURL)
-					}
-				}
-				if n.AlignmentReason == "schedule_session_step" {
-					practiceStepCount++
-					if n.NodeTier != "step" || n.StepKind != "practice" {
-						t.Fatalf("%s synthesized step %+v expected tier=step kind=practice", group, n)
-					}
-					if !strings.Contains(n.SdoURL, "/course/view.php?id=18688") {
-						t.Fatalf("%s synthesized step %q expected course/view.php?id=18688 link, got %q", group, n.ShortLabel, n.SdoURL)
-					}
-				}
-				if n.StepKind == "quiz" {
-					quizIdx = i
-				}
-			}
-
-			for _, label := range []string{"КР №1", "КР №2", "КР №3", "КР №4"} {
-				if _, ok := krIdx[label]; !ok {
-					t.Fatalf("%s missing milestone %q in roadmap: %+v", group, label, resp.Nodes)
-				}
-			}
-			if !(krIdx["КР №1"] < krIdx["КР №2"] && krIdx["КР №2"] < krIdx["КР №3"] && krIdx["КР №3"] < krIdx["КР №4"]) {
-				t.Fatalf("%s milestones out of order: %+v", group, krIdx)
-			}
-			if practiceStepCount < 8 {
-				t.Fatalf("%s expected >= 8 synthesized semester ПР steps, got %d", group, practiceStepCount)
-			}
-			// Verify practice steps are interleaved before each КР milestone (not all clumped at start or end).
-			if krIdx["КР №1"] == 0 ||
-				krIdx["КР №2"]-krIdx["КР №1"] <= 1 ||
-				krIdx["КР №3"]-krIdx["КР №2"] <= 1 ||
-				krIdx["КР №4"]-krIdx["КР №3"] <= 1 {
-				t.Fatalf("%s expected ПР steps interleaved before every КР, got milestone indices %+v", group, krIdx)
-			}
-			if quizIdx <= krIdx["КР №4"] {
-				t.Fatalf("%s expected final quiz after КР №4 (idx %d), got quizIdx=%d", group, krIdx["КР №4"], quizIdx)
-			}
-			if nextCount != 1 {
-				t.Fatalf("%s expected exactly 1 isCurrentNext node, got %d", group, nextCount)
-			}
-		})
+		}
 	}
 }

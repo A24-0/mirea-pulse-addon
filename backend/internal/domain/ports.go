@@ -33,6 +33,8 @@ type Store interface {
 	ListStudentSubmissions(ctx context.Context, userID string) ([]StudentSubmission, error)
 	GetStudentSubmissionSync(ctx context.Context, userID string) (StudentSubmissionSyncMeta, bool, error)
 	UpsertStudentSubmissionSync(ctx context.Context, meta StudentSubmissionSyncMeta) error
+	AwardSubmissionXP(ctx context.Context, userID string, activities []SdoActivity, amount int, now time.Time) error
+	ListSubmissionXP(ctx context.Context, userID string) (map[string]int, error)
 
 	Kind() string
 	Close() error

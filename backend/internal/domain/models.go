@@ -95,12 +95,12 @@ const (
 type DueSource string
 
 const (
-	DueSourceAssignOverride   DueSource = "assign_override"
-	DueSourceAssignPage       DueSource = "assign_page"
-	DueSourceQuizPage         DueSource = "quiz_page"
-	DueSourceDescriptionText  DueSource = "description_text"
-	DueSourceCourseCard       DueSource = "course_card"
-	DueSourceScheduleRule     DueSource = "schedule_rule"
+	DueSourceAssignOverride  DueSource = "assign_override"
+	DueSourceAssignPage      DueSource = "assign_page"
+	DueSourceQuizPage        DueSource = "quiz_page"
+	DueSourceDescriptionText DueSource = "description_text"
+	DueSourceCourseCard      DueSource = "course_card"
+	DueSourceScheduleRule    DueSource = "schedule_rule"
 )
 
 // AlignmentStrategy configures how an SDO activity maps onto group class sessions.
@@ -192,10 +192,10 @@ type ScheduleTarget struct {
 
 // ScheduleVersion describes a semester/session/holiday block from X-SCHEDULE-VERSION.
 type ScheduleVersion struct {
-	SVID       int       `json:"svId"`
-	Type       string    `json:"type"`
-	Start      time.Time `json:"start"`
-	End        time.Time `json:"end"`
+	SVID  int       `json:"svId"`
+	Type  string    `json:"type"`
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
 }
 
 // LessonItem represents a single expanded class lesson occurrence.
@@ -368,9 +368,9 @@ type AuthLoginRequest struct {
 // GroupDeadlineCacheMeta describes the shared group deadlines cache entry in SQLite.
 type GroupDeadlineCacheMeta struct {
 	Group           string    `json:"group"`
-	Source          string    `json:"source"`          // "live" | "fallback"
-	ContentHash     string    `json:"contentHash"`     // SHA-256 hex of normalized SDO activities + aligned schedule dates
-	Cached          bool      `json:"cached"`          // true when served from existing fresh SQLite cache, false when freshly synced
+	Source          string    `json:"source"`      // "live" | "fallback"
+	ContentHash     string    `json:"contentHash"` // SHA-256 hex of normalized SDO activities + aligned schedule dates
+	Cached          bool      `json:"cached"`      // true when served from existing fresh SQLite cache, false when freshly synced
 	SyncedAt        time.Time `json:"syncedAt"`
 	ExpiresAt       time.Time `json:"expiresAt"`
 	ActivitiesCount int       `json:"activitiesCount"`
@@ -400,15 +400,20 @@ const (
 // RoadmapNode represents a single ordered step or milestone in a subject roadmap.
 type RoadmapNode struct {
 	AlignedDeadline
+	EarnedXP      int    `json:"earnedXp"`
 	NodeTier      string `json:"nodeTier"`      // "milestone" | "step"
 	StepKind      string `json:"stepKind"`      // "kr" | "lab" | "practice" | "quiz"
 	ShortLabel    string `json:"shortLabel"`    // e.g. "КР №1", "ПР №3", "ЛАБ 2", "ТК 5-6", "ПЗ 4", "Тест"
 	StageIndex    int    `json:"stageIndex"`    // 1-based stage bucket
-	IsCurrentNext bool   `json:"isCurrentNext"` // true for the first unsubmitted node in the ordered path
+	IsCurrentNext bool   `json:"isCurrentNext"` // true for the nearest dated upcoming assignment
 }
 
 // SubjectRoadmapResponse summarizes a student's complete ordered roadmap for a single subject.
 type SubjectRoadmapResponse struct {
+	DataSource          string        `json:"dataSource"`
+	SubjectID           string        `json:"subjectId"`
+	EarnedXP            int           `json:"earnedXp"`
+	XPPerAssignment     int           `json:"xpPerAssignment"`
 	Group               string        `json:"group"`
 	SubjectName         string        `json:"subjectName"`
 	CourseID            int64         `json:"courseId,omitempty"`

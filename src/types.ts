@@ -215,6 +215,7 @@ export type RoadmapNodeTier = 'milestone' | 'step';
 export type RoadmapStepKind = 'kr' | 'lab' | 'practice' | 'quiz';
 
 export interface RoadmapNode extends AlignedDeadline {
+  earnedXp: number;
   nodeTier: RoadmapNodeTier;
   stepKind: RoadmapStepKind;
   shortLabel: string;
@@ -224,6 +225,10 @@ export interface RoadmapNode extends AlignedDeadline {
 }
 
 export interface SubjectRoadmapResponse {
+  dataSource: string;
+  subjectId: string;
+  earnedXp: number;
+  xpPerAssignment: number;
   group: string;
   subjectName: string;
   courseId?: number;

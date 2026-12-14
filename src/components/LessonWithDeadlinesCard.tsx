@@ -84,7 +84,14 @@ export const LessonWithDeadlinesCard: React.FC<LessonWithDeadlinesCardProps> = (
 
   const lessonBodyContent = (
     <>
-      <div className="lesson-card-top">
+      <a
+        className="lesson-card-top lesson-card-body-link"
+        href={`/lessons/visiting-logs/${lesson.id}`}
+        onClick={(event) => {
+          event.preventDefault();
+          onOpenLesson(lesson.id);
+        }}
+      >
         <div className="lesson-badges">
           <span className={`lesson-type-pill ${getTypeClass(lesson.type)}`}>{lesson.type}</span>
           <span className={`attendance-circle ${att.cls}`}>{att.label}</span>
@@ -93,13 +100,34 @@ export const LessonWithDeadlinesCard: React.FC<LessonWithDeadlinesCardProps> = (
         <span className="lesson-time">
           {lesson.timeStart} - {lesson.timeEnd}
         </span>
-      </div>
+      </a>
 
-      <h5 className="lesson-title">{lesson.subject}</h5>
+      <h5 className="lesson-title">
+        {onOpenRoadmap ? (
+          <button
+            type="button"
+            className="lesson-subject-roadmap"
+            onClick={() => onOpenRoadmap(lesson.subject)}
+          >
+            {lesson.subject}
+          </button>
+        ) : (
+          lesson.subject
+        )}
+      </h5>
       <div className="lesson-divider" />
 
       <div className="lesson-footer">
-        <span className="lesson-room">{lesson.room || 'Аудитория уточняется'}</span>
+        <a
+          className="lesson-room"
+          href={`/lessons/visiting-logs/${lesson.id}`}
+          onClick={(event) => {
+            event.preventDefault();
+            onOpenLesson(lesson.id);
+          }}
+        >
+          {lesson.room || 'Аудитория уточняется'}
+        </a>
         <span className="lesson-teacher">{lesson.teacher || 'Преподаватель не указан'}</span>
       </div>
     </>
@@ -126,16 +154,7 @@ export const LessonWithDeadlinesCard: React.FC<LessonWithDeadlinesCardProps> = (
   if (!hasDeadlines || !tone) {
     return (
       <div className="lesson-card lesson-card-with-actions">
-        <a
-          href={`/lessons/visiting-logs/${lesson.id}`}
-          className="lesson-card-body-link"
-          onClick={(e) => {
-            e.preventDefault();
-            onOpenLesson(lesson.id);
-          }}
-        >
-          {lessonBodyContent}
-        </a>
+        <div className="lesson-card-body-link">{lessonBodyContent}</div>
 
         {roadmapButton && (
           <div className="lesson-card-actions is-roadmap-only">{roadmapButton}</div>
@@ -146,16 +165,7 @@ export const LessonWithDeadlinesCard: React.FC<LessonWithDeadlinesCardProps> = (
 
   return (
     <div className={`lesson-card has-attached-deadlines has-deadline-${tone}`}>
-      <a
-        href={`/lessons/visiting-logs/${lesson.id}`}
-        className="lesson-card-body-link"
-        onClick={(e) => {
-          e.preventDefault();
-          onOpenLesson(lesson.id);
-        }}
-      >
-        {lessonBodyContent}
-      </a>
+      <div className="lesson-card-body-link">{lessonBodyContent}</div>
 
       <div className="lesson-card-actions">
         <button
@@ -212,9 +222,7 @@ export const LessonWithDeadlinesCard: React.FC<LessonWithDeadlinesCardProps> = (
                         {st.icon}
                         <span>{st.label}</span>
                       </span>
-                      {pointsLabel && (
-                        <span className="deadline-points-pill">{pointsLabel}</span>
-                      )}
+                      {pointsLabel && <span className="deadline-points-pill">{pointsLabel}</span>}
                     </div>
                     {timeStr && <span className="lesson-deadline-item-time">до {timeStr}</span>}
                   </div>

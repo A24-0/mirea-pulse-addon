@@ -220,6 +220,12 @@ func (s *Server) handleSdoSync(w http.ResponseWriter, r *http.Request) {
 	if moodleSession == "" && isAuth && canUseUserMoodleSession(authUser, group) {
 		moodleSession = authSess.MoodleSession
 	}
+	// Personal rewards must use the identity verified at login, never a
+	// replacement cookie supplied to this shared synchronization endpoint.
+	if isAuth && explicitMoodleSession != "" && explicitMoodleSession != authSess.MoodleSession {
+		s.writeError(w, http.StatusForbidden, "ERR_SESSION_MISMATCH", "Для смены аккаунта СДО войдите заново")
+		return
+	}
 
 	now := s.nowFn()
 	if strings.TrimSpace(req.Now) != "" {
@@ -244,6 +250,8 @@ func (s *Server) handleSdoSync(w http.ResponseWriter, r *http.Request) {
 		if freshActs != nil && strings.TrimSpace(moodleSession) != "" {
 			if err := s.saveStudentSubmissionsFromActivities(r.Context(), authUser.ID, cacheMeta.Group, cacheMeta.Source, freshActs, nowMSK); err != nil {
 				s.logger.Warn("save_student_submissions_on_sync_failed", "userId", authUser.ID, "err", err)
+				s.writeError(w, http.StatusInternalServerError, "ERR_SUBMISSION_SYNC", "Не удалось сохранить сдачи и XP")
+				return
 			}
 		} else if authUser.AuthSource == domain.AuthSourceDemo {
 			_ = s.ensureStudentSubmissions(r.Context(), authUser, "", group, nowMSK, false)
@@ -386,6 +394,12 @@ func (s *Server) syncGroupDeadlines(
 		modeKey = "live"
 	}
 	key := strings.ToLower(strings.TrimSpace(group)) + ":" + modeKey
+	if modeKey == "live" {
+		// Activities contain personal submission data. Never share an in-flight
+		// result across students, even when they belong to the same group.
+		sessionHash := sha256.Sum256([]byte(moodleSession))
+		key += ":" + hex.EncodeToString(sessionHash[:])
+	}
 
 	return s.deadlineSyncFlight.Do(ctx, key, func(callCtx context.Context) (groupDeadlinesSyncOutput, error) {
 		semStart := s.cfg.SemesterStart
@@ -622,6 +636,11 @@ func (s *Server) saveStudentSubmissionsFromActivities(
 	subs := activitiesToStudentSubmissions(uid, acts, now)
 	if err := s.store.UpsertStudentSubmissions(ctx, uid, subs); err != nil {
 		return err
+	}
+	if source == "live" {
+		if err := s.store.AwardSubmissionXP(ctx, uid, acts, s.cfg.OnTimeSubmissionXP, now); err != nil {
+			return err
+		}
 	}
 	ttl := s.cfg.ScheduleCacheTTL
 	if ttl <= 0 {

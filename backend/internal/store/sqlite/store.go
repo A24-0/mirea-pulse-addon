@@ -113,6 +113,16 @@ func (s *Store) migrate(ctx context.Context) error {
 	}
 
 	schema := `
+CREATE TABLE IF NOT EXISTS submission_xp (
+ user_id TEXT NOT NULL REFERENCES users(id),
+ sdo_mod_id TEXT NOT NULL,
+ course_id INTEGER NOT NULL,
+ amount INTEGER NOT NULL CHECK(amount > 0),
+ submitted_at TEXT NOT NULL,
+ due_at TEXT NOT NULL,
+ awarded_at TEXT NOT NULL,
+ PRIMARY KEY(user_id, sdo_mod_id)
+);
 CREATE TABLE IF NOT EXISTS users (
 	id TEXT PRIMARY KEY,
 	display_name TEXT NOT NULL,

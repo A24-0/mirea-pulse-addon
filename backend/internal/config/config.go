@@ -9,6 +9,7 @@ import (
 
 // Config holds runtime configuration loaded from environment variables.
 type Config struct {
+	OnTimeSubmissionXP      int
 	Port                    string
 	DBPath                  string
 	MireaScheduleBase       string
@@ -51,6 +52,7 @@ func Load() Config {
 	}
 
 	return Config{
+		OnTimeSubmissionXP:      envNonnegativeInt("ON_TIME_SUBMISSION_XP", 10),
 		Port:                    envOrDefault("PORT", "8080"),
 		DBPath:                  envOrDefault("DB_PATH", "data/pulse.db"),
 		MireaScheduleBase:       strings.TrimRight(envOrDefault("MIREA_SCHEDULE_BASE", "https://schedule-of.mirea.ru"), "/"),
@@ -67,6 +69,14 @@ func Load() Config {
 		UserAgent:               envOrDefault("HTTP_USER_AGENT", "PulseMireaBackend/1.0 (+https://schedule-of.mirea.ru)"),
 		EnableLiveMireaFallback: envBool("ENABLE_FALLBACK_CATALOG", true),
 	}
+}
+
+func envNonnegativeInt(key string, fallback int) int {
+	v, err := strconv.Atoi(strings.TrimSpace(os.Getenv(key)))
+	if err != nil || v < 0 {
+		return fallback
+	}
+	return v
 }
 
 func envOrDefault(key, def string) string {
