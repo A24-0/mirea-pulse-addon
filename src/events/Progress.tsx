@@ -1,5 +1,5 @@
 import { ClockCircleOutlined } from '@ant-design/icons';
-import { Detail, stageDate } from './api';
+import { Detail, stageDate, dateOnly } from './api';
 
 export function StageProgress({ stages, id }: { id: string; stages: Detail['stages'] }) {
   const known = stages
@@ -22,7 +22,7 @@ export function StageProgress({ stages, id }: { id: string; stages: Detail['stag
         {next?.dueAt
           ? next.title +
             ' · ' +
-            (id === 'nto-flight'
+            (dateOnly(id)
               ? stageDate(id, next.dueAt)
               : format.format(new Date(next.dueAt)) + ' МСК')
           : known.length === stages.length

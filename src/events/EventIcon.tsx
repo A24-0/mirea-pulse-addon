@@ -60,6 +60,8 @@ const colors = {
   event: '#5089e2',
 };
 export function category(e: Entry): keyof typeof symbols {
+  if (e.id === 'tb27-vr' || e.id === 'tb27-art') return 'design';
+  if (e.id === 'tb27-linux') return 'infra';
   if (e.id === 'nto-flight') return 'drone';
   const topic = [e.title, e.description, ...e.subjects].join(' ');
   if (/облака|devops|девопс|контейнер/i.test(topic)) return 'infra';

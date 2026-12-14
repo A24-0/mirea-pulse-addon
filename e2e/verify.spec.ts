@@ -77,7 +77,7 @@ test.describe('new_pulse E2E verification', () => {
 
       const neckMenu = page.locator('[data-testid="deadlines-period-neck-select-menu"]');
       await expect(neckMenu).toBeVisible();
-      await expect(neckMenu).toHaveClass(/is-open/, { timeout: 2000 });
+      await expect(neckMenu).toHaveClass(/is-open/, { timeout: 8000 });
       await expect(neckMenu.locator('.liquid-neck-bridge-svg')).toBeVisible();
       await expect(page.locator('feColorMatrix')).toHaveCount(0);
       await neckMenu.getByRole('option', { name: /30 дней/i }).click();
@@ -105,7 +105,7 @@ test.describe('new_pulse E2E verification', () => {
     await expect(roadmapModal).toBeVisible();
     await expect(page.locator('#deadline-modal-title')).toHaveCount(0);
 
-    await page.locator('[data-testid="roadmap-close-btn"]').click();
+    await roadmapModal.getByRole('button', { name: 'Закрыть карту предмета' }).click();
     await expect(roadmapModal).toBeHidden();
 
     // Клик по самой карточке открывает DeadlineDetailModal

@@ -940,3 +940,9 @@ body.light .ev-state {
 .ev-totals div {padding:0 4px;font-size:12px}
 }
 .ev .ev-tools button[aria-pressed=true] {font-weight:500}
+
+.ev-period {width:100%;margin:4px 0;line-height:1.55}
+.ev-period:hover {border-color:#e77b39}
+.ev-period b {font-weight:600}
+.ev-direction {display:grid;gap:6px;margin:12px 0}
+.ev-direction input {background:transparent;color:inherit;padding:9px;border:1px solid var(--line);border-radius:8px}

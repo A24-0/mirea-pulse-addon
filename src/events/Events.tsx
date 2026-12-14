@@ -1,6 +1,6 @@
-import { useStorageKey } from './account';
+import { useStorageKey, useEventAccess } from './account';
 import { EventDeadlines } from './calendar';
-import { stageDate } from './api';
+import { stageDate, dateOnly } from './api';
 import { match, score, topics } from './interests';
 import { StageProgress } from './Progress';
 import { Feedback, ordered } from './Strip';
@@ -45,7 +45,9 @@ export default function Events({ path, go }: { path: string; go: Go }) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [path]);
-  if (useStaff())
+  const staff = useStaff();
+  if (!useEventAccess()) return <section className="pulse-card ev">Войдите в Пульс, чтобы открыть мероприятия.</section>;
+  if (staff)
     return (
       <section className="pulse-card ev">
         <button className="ev-link" onClick={() => go('/settings')}>
@@ -81,7 +83,8 @@ function Saved({event, active, toggle}: {event: Entry; active: boolean; toggle: 
 function StudentEvents({ path, go }: { path: string; go: Go }) {
   const mine = useApi<string[]>('/me/participations');
   const certs = useApi<Certificate[]>('/me/certificates');
-  const { picks, failed, chosen, apply } = usePicks();
+  const { picks, failed, chosen, apply, direction, actual } = usePicks();
+  const [field, setField] = useState(direction);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(chosen);
   const list = useApi<Entry[]>('/events?limit=100');
@@ -193,6 +196,8 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
           .sort(
             (a, b) =>
               score(b, chosen) - score(a, chosen) ||
+              Number(b.source.startsWith('https://tbolimpiada.ru/')) - Number(a.source.startsWith('https://tbolimpiada.ru/')) ||
+              Number(!!b.reason) - Number(!!a.reason) ||
               Date.parse(deadlines[a.id]) - Date.parse(deadlines[b.id]),
           )[0]
       : undefined;
@@ -235,6 +240,7 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
               className="pulse-btn"
               aria-expanded={editing}
               onClick={() => {
+                setField(direction);
                 setDraft(chosen);
                 setEditing(!editing);
               }}
@@ -245,6 +251,12 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
           </div>
           {editing && (
             <section className="ev-preferences">
+              <label className="ev-direction">Направление подготовки
+                <input value={field} maxLength={150} onChange={e => setField(e.target.value)} placeholder="Укажите своё направление" />
+              </label>
+              <details><summary>Предметы из расписания и СДО · {actual.length}</summary>
+                <p>{actual.join(' · ') || 'Нет данных по вашей группе. Выберите интересы для подбора.'}</p>
+              </details>
               <b>Что вам интересно?</b>
               <small>
                 Покажем выбранные темы первыми. Остальные мероприятия останутся в ленте.
@@ -268,7 +280,7 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
                 <button
                   className="pulse-btn pulse-btn-primary"
                   onClick={() => {
-                    apply(draft);
+                    apply(draft, field);
                     setEditing(false);
                     setFilter(0);
                     setQuery('');
@@ -331,11 +343,11 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
             >
               <Illustration kind={category(lead)} />
               <span className="ev-kicker">
-                <ClockCircleOutlined /> Регистрация до {date(deadlines[lead.id], true)} в{' '}
-                {clock(deadlines[lead.id])} МСК
+                <ClockCircleOutlined /> Регистрация до {date(deadlines[lead.id], true)} {!dateOnly(lead.id) && 'в ' + clock(deadlines[lead.id]) + ' МСК'}
               </span>
               <h2>{lead.title}</h2>
               <span className="ev-description">{lead.description}</span>
+              {lead.reason && <span className="ev-description">{lead.reason}</span>}
               <span className="ev-cta">
                 Подробнее <ArrowRightOutlined />
               </span>
@@ -362,7 +374,7 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
                 ? 'ИИ недоступен · МСК'
                 : picks?.[0]?.mode === 'subjects'
                   ? 'По предметам · МСК'
-                  : 'Демо · время МСК'}
+                  : picks?.[0]?.mode === 'rag' ? 'RAG · время МСК' : picks?.[0]?.mode === 'vector' ? 'По смыслу · МСК' : 'Время МСК'}
             </small>
           </div>}
           <div className="ev-list">
@@ -549,6 +561,7 @@ function Card({
             Страница организатора <ExportOutlined />
           </a>
         )}
+        {e.id.startsWith('tb27-') && <small>Организатор указал даты без времени. Для регистрации нажмите «Зарегистрироваться» на странице номинации.</small>}
         {e.id === 'nto-flight' && (
           <>
             <small>

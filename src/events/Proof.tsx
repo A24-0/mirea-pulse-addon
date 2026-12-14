@@ -91,6 +91,7 @@ type Notice = {
   targetPath: string;
 };
 export function Office() {
+  const policy = useApi<{points: number | null}>('/staff/certificates/policy');
   const queue = useApi<Certificate[]>('/staff/certificates');
   const notices = useApi<Notice[]>('/staff/notifications');
   const [search, setSearch] = useState('');
@@ -141,6 +142,7 @@ export function Office() {
               <Review
                 key={c.id}
                 c={c}
+                standard={policy.data?.points ?? null}
                 done={() => {
                   setMessage('Решение сохранено. Студент увидит его в карточке мероприятия.');
                   queue.refresh();
@@ -175,12 +177,13 @@ export function Office() {
     </>
   );
 }
-const drafts = new Map<number, { reject: boolean; points: string; result: string }>();
-function Review({ c, done }: { c: Certificate; done: () => void }) {
+const drafts = new Map<number, { reject: boolean; points?: string; result: string }>();
+function Review({ c, done, standard }: { c: Certificate; done: () => void; standard: number | null }) {
   const [draft, setDraft] = useState(
-    () => drafts.get(c.id) ?? { reject: false, points: '', result: '' },
+    () => drafts.get(c.id) ?? { reject: false, result: '' },
   );
   const { reject } = draft;
+  const amount = draft.points ?? (standard === null ? '' : String(standard));
   const [confirm, setConfirm] = useState(false);
   function edit(changes: Partial<typeof draft>) {
     setConfirm(false);
@@ -225,7 +228,7 @@ function Review({ c, done }: { c: Certificate; done: () => void }) {
           await api(url + '/decision', {
             status: reject ? 'rejected' : 'approved',
             result,
-            points: reject ? 0 : Number(values.get('points')),
+            points: reject ? 0 : Number(amount),
           });
           drafts.delete(c.id);
           notify();
@@ -259,11 +262,12 @@ function Review({ c, done }: { c: Certificate; done: () => void }) {
           <option value="no">Отклонить</option>
         </select>
       </label>
+      {!reject && standard !== null && <small>По настройкам учебного отдела · {standard} баллов. Начисление после подтверждения.</small>}
       {!reject && (
         <label>
           Баллы
           <input
-            value={draft.points}
+            value={amount}
             onChange={(e) => edit({ points: e.target.value })}
             name="points"
             type="number"
@@ -285,7 +289,7 @@ function Review({ c, done }: { c: Certificate; done: () => void }) {
         />
       </label>
       {confirm && <div className="ev-decision" role="status">
-        <b>{studentName(c.student)} · {reject ? 'Отклонить заявку' : 'Зачесть баллы · ' + draft.points}</b>
+        <b>{studentName(c.student)} · {reject ? 'Отклонить заявку' : 'Зачесть баллы · ' + amount}</b>
         <p>{draft.result}</p>
         <small>После подтверждения изменить решение нельзя.</small>
         <button type="button" className="ev-link" disabled={busy} onClick={() => setConfirm(false)}>Вернуться к правке</button>

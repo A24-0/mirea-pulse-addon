@@ -12,12 +12,14 @@ from .roles import student
 
 router = APIRouter()
 base = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
-timeout = float(os.getenv("MODEL_TIMEOUT", "3"))
+timeout = float(os.getenv("MODEL_TIMEOUT", "75"))
 model_errors = (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError)
 
 
 def ask(path, **body):
-    response = httpx.post(f"{base}/api/{path}", json=body, timeout=timeout)
+    if os.getenv("PULSE_CPU_ONLY") == "1":
+        body.setdefault("options", {}).update(num_gpu=0, num_thread=3)
+    response = httpx.post(f"{base}/api/{path}", json=body, timeout=httpx.Timeout(timeout, connect=2), trust_env=False)
     response.raise_for_status()
     return response.json()
 
@@ -34,21 +36,32 @@ def vector(content):
 def select_evidence(profile, choices):
     if not choices:
         return []
-    prompt = f"Выбери по одному номеру подходящего основания для каждого мероприятия. Верни массив индексов с нуля. Профиль: {profile}. Варианты: {json.dumps(choices, ensure_ascii=False)}"
+    keys = [f"event{i}" for i in range(len(choices))]
+    evidence_map = {key: dict(enumerate(items)) for key, items in zip(keys, choices)}
+    prompt = (
+        "Для каждого события выбери вариант объяснения, лучше всего отражающий интересы "
+        "студента. Используй только номера вариантов из объекта соответствующего события. "
+        f"Профиль: {profile}. Сведения: {json.dumps(evidence_map, ensure_ascii=False)}"
+    )
     response = ask(
         "generate",
         model="qwen2.5:3b",
         prompt=prompt,
         stream=False,
         format={
-            "type": "array",
-            "items": {"type": "integer"},
-            "minItems": len(choices),
-            "maxItems": len(choices),
+            "type": "object",
+            "properties": {
+                key: {"type": "integer", "enum": list(range(len(items)))}
+                for key, items in zip(keys, choices)
+            },
+            "required": keys,
+            "additionalProperties": False,
         },
-        options={"temperature": 0, "num_predict": 24},
+        options={"temperature": 0, "num_predict": 80},
     )
     result = json.loads(response["response"])
+    if isinstance(result, dict) and set(result) == set(keys):
+        result = [result[key] for key in keys]
     if (
         not isinstance(result, list)
         or len(result) != len(choices)
@@ -73,13 +86,16 @@ def evidence(row, subjects, interests):
 
 @router.get("/me/recommendations")
 def recommend(
-    direction: str = Query(min_length=2, max_length=150),
+    direction: str = Query(default="", max_length=150),
     subjects: list[str] = Query(default=[]),
     interests: list[str] = Query(default=[]),
+    models: bool = True,
     user=Depends(student),
     db=Depends(connection),
 ):
-    profile = ", ".join([direction, *interests, *subjects])
+    profile = ", ".join(filter(None, [direction.strip(), *interests, *subjects]))
+    if not profile:
+        return []
     names = {s.casefold() for s in subjects}
     rows = (
         db.execute(text(f"SELECT {columns} FROM events WHERE ends_at>now() ORDER BY ends_at,id"))
@@ -90,50 +106,64 @@ def recommend(
         return []
     scores = {}
     mode = "subjects"
-    try:
-        missing = (
-            db.execute(
-                text(
-                    "SELECT id,title,description,subjects FROM events WHERE embedding IS NULL AND ends_at>now()"
+    if models:
+        try:
+            missing = (
+                db.execute(
+                    text(
+                        "SELECT id,title,description,subjects FROM events WHERE embedding IS NULL AND ends_at>now()"
+                    )
                 )
+                .mappings()
+                .all()
             )
-            .mappings()
-            .all()
-        )
-        for row in missing:
-            content = " ".join([row["title"], row["description"], *row["subjects"]])
-            db.execute(
-                text(
-                    "UPDATE events SET embedding=CAST(:v AS vector) WHERE id=:id AND description=:description AND embedding IS NULL"
-                ),
-                dict(v=vector(content), id=row["id"], description=row["description"]),
+            for row in missing:
+                content = " ".join([row["title"], row["description"], *row["subjects"]])
+                db.execute(
+                    text(
+                        "UPDATE events SET embedding=CAST(:v AS vector) WHERE id=:id AND description=:description AND embedding IS NULL"
+                    ),
+                    dict(v=vector(content), id=row["id"], description=row["description"]),
+                )
+            scores = dict(
+                db.execute(
+                    text(
+                        "SELECT id,1-(embedding <=> CAST(:v AS vector)) FROM events WHERE ends_at>now() AND embedding IS NOT NULL"
+                    ),
+                    dict(v=vector(profile)),
+                ).all()
             )
-        scores = dict(
-            db.execute(
-                text(
-                    "SELECT id,1-(embedding <=> CAST(:v AS vector)) FROM events WHERE ends_at>now() AND embedding IS NOT NULL"
-                ),
-                dict(v=vector(profile)),
-            ).all()
-        )
-        mode = "vector"
-    except model_errors:
-        pass
+            mode = "vector"
+        except model_errors:
+            pass
     ranked = []
     for row in rows:
         options = evidence(row, names, interests)
+        if not options and row["id"].startswith("tb27-"):
+            terms = {
+                "tb27-vr": ("трехмерн", "3d", "график", "моделир"),
+                "tb27-art": ("график", "дизайн", "нейросет", "искусственн"),
+                "tb27-linux": ("девопс", "devops", "операционн", "баз данных", "linux"),
+            }.get(row["id"], ())
+            for item in [*subjects, *interests, direction]:
+                if any(term in item.casefold().replace("ё", "е") for term in terms):
+                    options = (f"Тематическая связь с профилем «{item}».",)
+                    break
+        if options and row["id"].startswith("tb27-"):
+            options += (options[0] + " " + row["description"].split(" Возраст")[0],)
         score = scores.get(row["id"], 0)
         if not options and score < 0.5:
             continue
         rank = (
             score
+            + 0.3 * int(row["id"].startswith("tb27-"))
             + int(bool(options))
             + 2
             * int(
                 any(i.casefold() in options[0].casefold() for i in interests) if options else False
             )
         )
-        ranked.append((rank, row, options or ("Тематическое совпадение с направлением поиска.",)))
+        ranked.append((rank, row, options or (f"По описанию связано с вашим профилем. Тематика — {', '.join(row['subjects'][:2])}.",)))
     best = sorted(ranked, key=lambda r: -r[0])[:3]
     indices = [0] * len(best)
     if mode == "vector" and best:

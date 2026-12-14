@@ -13,3 +13,9 @@ export function useStorageKey(name: string) {
   const user = useContext(EventUser);
   return 'pulse.events.' + name + (shared ? '.' + (user?.id ?? 'guest') : '');
 }
+
+export const EventSubjects = createContext<string[]>([]);
+export function useEventAccess() {
+  const user = useContext(EventUser);
+  return !shared || !!user;
+}

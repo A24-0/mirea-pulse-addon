@@ -1,4 +1,4 @@
-import { useEventCalendar } from '../events/calendar';
+import { useEventCalendar, periodRows } from '../events/calendar';
 import { EventStrip } from '../events/Strip';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -231,6 +231,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
   const [liquidCalendarOpen, setLiquidCalendarOpen] = useState(false);
   const [liquidOrigin, setLiquidOrigin] = useState<LiquidOrigin>({ x: 356, y: 28 });
   const events = useEventCalendar(go);
+  const allDeadlines = periodRows(periodDeadlines, events.data, parsePeriodDays(deadlinePeriod));
   const [selectedDeadline, setSelectedDeadline] = useState<AlignedDeadline | null>(null);
 
   const openLiquidCalendarFromElement = (el: HTMLElement | null) => {
@@ -378,6 +379,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
     const hasDeadlines = selectedDayDeadlines.length > 0;
     const hasLessons = showLessons && selectedLessons.length > 0;
 
+    if (!hasLessons && !hasDeadlines && events.has(selectedDate)) return null;
     if (!showLessons) {
       return (
         <>
@@ -503,7 +505,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                 <h2 className="detail-section-title" style={{ margin: 0 }}>
                   Дедлайны
                 </h2>
-                <span className="deadlines-count-chip">{periodDeadlines.length}</span>
+                <span className="deadlines-count-chip">{allDeadlines.length}</span>
               </div>
               <div className="deadlines-meta-line">{metaParts.join(' · ')}</div>
             </div>
@@ -605,13 +607,14 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             <LoadingOutlined style={{ marginRight: 8 }} />
             Загружаем дедлайны для {activeGroup}…
           </div>
-        ) : periodDeadlines.length === 0 ? (
+        ) : allDeadlines.length === 0 ? (
           <div className="empty-day-card" style={{ padding: 28 }}>
             На период «{formatPeriodDaysLabel(parsePeriodDays(deadlinePeriod))}» дедлайнов нет
           </div>
         ) : (
           <div className="deadlines-grid">
-            {periodDeadlines.map((d) => {
+            {allDeadlines.map((d) => {
+              if ('stageId' in d) return events.card(d, true);
               const st = deadlineStatusMeta(d.status);
               const kindLabel = d.kind === 'quiz' ? 'Тест' : 'Задание';
               const effStr = d.effectiveDueAt ? formatMskDateTime(d.effectiveDueAt) : 'Без даты';
@@ -907,6 +910,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
           deadlinePeriod={deadlinePeriod}
           onChangeDeadlinePeriod={onChangeDeadlinePeriod}
           periodDays={normalizedPeriodDays}
+          events={events}
           periodDeadlines={periodDeadlines}
           calendarDeadlines={calendarDeadlines}
           undatedCount={undatedCount}

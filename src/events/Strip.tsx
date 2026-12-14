@@ -1,3 +1,4 @@
+import { useEventAccess } from './account';
 import { StaffLink } from './Roles';
 import { Badge } from './EventIcon';
 import { score } from './interests';
@@ -33,7 +34,9 @@ export function ordered(list: Entry[], picks?: Entry[]) {
   ];
 }
 export function EventStrip({ go }: { go: Go }) {
-  return useStaff() ? <StaffLink go={go} /> : <StudentStrip go={go} />;
+  const staff = useStaff();
+  if (!useEventAccess()) return null;
+  return staff ? <StaffLink go={go} /> : <StudentStrip go={go} />;
 }
 function StudentStrip({ go }: { go: Go }) {
   const list = useApi<Entry[]>('/events?limit=100');
@@ -63,6 +66,7 @@ function StudentStrip({ go }: { go: Go }) {
               <Badge event={e} />
               <span>
                 <b>{e.title}</b>
+                {e.reason && <small>{e.reason}</small>}
                 <small>
                   До {date(e.endsAt, true)} · {e.organizer}
                 </small>

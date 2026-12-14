@@ -1,4 +1,4 @@
-import { EventUser } from './events/account';
+import { EventUser, EventSubjects } from './events/account';
 import { EventRole } from './events/Roles';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -838,6 +838,14 @@ export function App() {
     setAuthModalOpen(true);
   };
 
+  const eventSubjects = useMemo(() => {
+    if (!authUser || activeGroup !== authUser.groupTitle) return [];
+    return Array.from(new Set([
+      ...Object.values(scheduleByDate).flat().map(lesson => lesson.subject),
+      ...calendarDeadlines.map(task => task.subjectName),
+    ].map(subject => subject.trim()).filter(Boolean))).sort().slice(0, 32);
+  }, [authUser, activeGroup, scheduleByDate, calendarDeadlines]);
+
   const renderContent = () => {
     if (eventPage) {
       return (
@@ -1217,7 +1225,7 @@ export function App() {
           </nav>
         )}
 
-        <main className={`m-main ${isMapPage ? 'is-map-page' : ''}`}><EventUser.Provider key={authUser?.id ?? 'guest'} value={authUser}>{renderContent()}</EventUser.Provider></main>
+        <main className={`m-main ${isMapPage ? 'is-map-page' : ''}`}><EventUser.Provider key={authUser?.id ?? 'guest'} value={authUser}><EventSubjects.Provider value={eventSubjects}>{renderContent()}</EventSubjects.Provider></EventUser.Provider></main>
 
         <LiquidTabBar
           activeTab={isScannerRoute ? 'scanner' : activeTab}
@@ -1414,7 +1422,7 @@ export function App() {
             ))}
           </nav>
 
-          <EventUser.Provider key={authUser?.id ?? 'guest'} value={authUser}>{renderContent()}</EventUser.Provider>
+          <EventUser.Provider key={authUser?.id ?? 'guest'} value={authUser}><EventSubjects.Provider value={eventSubjects}>{renderContent()}</EventSubjects.Provider></EventUser.Provider>
         </div>
       </main>
 

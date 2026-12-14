@@ -3,19 +3,20 @@ import secrets
 
 import httpx
 
-from fastapi import Header, HTTPException
+from fastapi import Cookie, Header, HTTPException
 
 
-def identity(token, role, authorization=None):
+def identity(token, role, authorization=None, session=None):
     origin = os.getenv("PULSE_AUTH_ORIGIN")
     if origin:
-        if not authorization or not authorization.startswith("Bearer "):
+        if not session and not (authorization and authorization.startswith("Bearer ")):
             raise HTTPException(401, "Войдите в Пульс")
         try:
             response = httpx.get(
                 origin + "/api/auth/me",
-                headers={"Authorization": authorization},
-                timeout=4,
+                headers={"Authorization": authorization} if authorization else {},
+                cookies={"pulse_session": session} if session else None,
+                timeout=12,
                 trust_env=False,
             )
             if response.status_code in (401, 403):
@@ -43,9 +44,9 @@ def identity(token, role, authorization=None):
     raise HTTPException(403, "Нет доступа")
 
 
-def student(x_api_key: str = Header(""), authorization: str = Header("")):
-    return identity(x_api_key, "student", authorization)
+def student(x_api_key: str = Header(""), authorization: str = Header(""), pulse_session: str | None = Cookie(None)):
+    return identity(x_api_key, "student", authorization, pulse_session)
 
 
-def staff(x_api_key: str = Header(""), authorization: str = Header("")):
-    return identity(x_api_key, "staff", authorization)
+def staff(x_api_key: str = Header(""), authorization: str = Header(""), pulse_session: str | None = Cookie(None)):
+    return identity(x_api_key, "staff", authorization, pulse_session)

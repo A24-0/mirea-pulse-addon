@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.db import engine
 from app.import_events import Event, sync
+from app.olympiad import events
 
 today = datetime.now(ZoneInfo("Europe/Moscow")).replace(hour=18, minute=0, second=0, microsecond=0)
 items = [
@@ -115,3 +116,9 @@ if os.getenv("PULSE_AUTH_ORIGIN"):
     with engine.begin() as db:
         db.execute(text("""INSERT INTO participation(student,event_id)
             VALUES ('demo-efbo-13','code') ON CONFLICT DO NOTHING"""))
+
+
+with engine.begin() as db:
+    for event in events():
+        if not db.scalar(text("SELECT id FROM events WHERE id=:id"), {"id": event.id}):
+            sync(db, event)

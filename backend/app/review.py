@@ -18,6 +18,12 @@ class Decision(BaseModel):
     points: int | None = Field(default=None, ge=0, le=10000)
 
 
+@router.get("/staff/certificates/policy")
+def policy(user=Depends(staff)):
+    value = os.getenv("PULSE_DEFAULT_POINTS", "")
+    return {"points": int(value) if value.isdecimal() and len(value) <= 5 and int(value) <= 10000 else None}
+
+
 @router.get("/staff/certificates")
 def queue(user=Depends(staff), db=Depends(connection)):
     return db.execute(text(summary + "WHERE c.status='pending' ORDER BY c.id")).mappings().all()
@@ -44,8 +50,8 @@ def decide(key: int, decision: Decision, user=Depends(staff), db=Depends(connect
         if points:
             raise HTTPException(422, "При отказе баллы не начисляются")
         points = 0
-    elif points is None and os.getenv("PULSE_DEFAULT_POINTS"):
-        points = int(os.environ["PULSE_DEFAULT_POINTS"])
+    elif points is None:
+        points = policy(user)["points"]
     updated = db.scalar(
         text("""UPDATE certificates SET status=:status, result=:result, points=:points,
         reviewer=:user, reviewed_at=now() WHERE id=:key AND status='pending' RETURNING id"""),

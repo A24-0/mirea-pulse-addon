@@ -1,3 +1,4 @@
+import { periodRows, type useEventCalendar } from '../events/calendar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -66,6 +67,7 @@ export interface LiquidCalendarOverlayProps {
   deadlinePeriod: DeadlinePeriod;
   onChangeDeadlinePeriod: (period: DeadlinePeriod) => Promise<void> | void;
   periodDays?: number[];
+  events: ReturnType<typeof useEventCalendar>;
   periodDeadlines: AlignedDeadline[];
   calendarDeadlines: AlignedDeadline[];
   undatedCount: number;
@@ -210,6 +212,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
   deadlinePeriod,
   onChangeDeadlinePeriod,
   periodDays,
+  events,
   periodDeadlines,
   calendarDeadlines,
   undatedCount: _undatedCount,
@@ -382,6 +385,8 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
     return map;
   }, [calendarDeadlines]);
 
+  const allDeadlines = periodRows(periodDeadlines, events.data, parsePeriodDays(deadlinePeriod));
+  const eventCount = events.data.filter(s => toMskDateIso(s.dueAt) === selectedDate).length;
   const selectedLessons = scheduleByDate[selectedDate] || [];
   const selectedDayDeadlines = deadlinesByDate[selectedDate] || [];
 
@@ -635,6 +640,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                 >
                   <span className="calendar-day-num">{cell.dayNum}</span>
                   <span className="calendar-dots">
+                    {events.marker(cell.dateIso)}
                     {lessons.slice(0, 4).map((l) => (
                       <span
                         key={l.id}
@@ -693,9 +699,9 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
           <div className="liquid-cal-section-head">
             <h3 className="liquid-cal-section-title">События на {formatRuDate(selectedDate)}</h3>
             <div className="liquid-cal-section-counts">
-              {selectedDayDeadlines.length > 0 && (
+              {selectedDayDeadlines.length + eventCount > 0 && (
                 <span className="liquid-cal-count-pill is-deadline">
-                  Дедлайны: {selectedDayDeadlines.length}
+                  Дедлайны: {selectedDayDeadlines.length + eventCount}
                 </span>
               )}
               {showLessons && selectedLessons.length > 0 && (
@@ -704,7 +710,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
             </div>
           </div>
 
-          {/* Mode: Deadlines Only */}
+          {events.deadlines(selectedDate)}
           {!showLessons && (
             <>
               {selectedDayDeadlines.length > 0 ? (
@@ -805,7 +811,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                     );
                   })}
                 </div>
-              ) : (
+              ) : eventCount ? null : (
                 <div className="empty-day-card">
                   Дедлайнов на {formatRuDate(selectedDate)} нет
                   <div style={{ fontSize: 12, marginTop: 6, opacity: 0.75 }}>
@@ -843,7 +849,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                     <LoadingOutlined style={{ marginRight: 8 }} />
                     Загружаем расписание для {activeGroup}…
                   </div>
-                ) : selectedLessons.length === 0 && selectedDayDeadlines.length === 0 ? (
+                ) : selectedLessons.length === 0 && selectedDayDeadlines.length === 0 && !eventCount ? (
                   <div className="empty-day-card">
                     Занятий и дедлайнов на {formatRuDate(selectedDate)} нет
                   </div>
@@ -950,7 +956,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
             <div className="deadlines-title-stack">
               <div className="deadlines-title-line">
                 <h3 className="liquid-cal-section-title">Ближайшие дедлайны</h3>
-                <span className="deadlines-count-chip">{periodDeadlines.length}</span>
+                <span className="deadlines-count-chip">{allDeadlines.length}</span>
               </div>
               <div className="deadlines-meta-line">
                 {[
@@ -1052,12 +1058,13 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                 <LoadingOutlined style={{ marginRight: 8 }} />
                 Загружаем дедлайны…
               </div>
-            ) : periodDeadlines.length === 0 ? (
+            ) : allDeadlines.length === 0 ? (
               <div className="empty-day-card" style={{ padding: 20 }}>
                 На период «{formatPeriodDaysLabel(parsePeriodDays(deadlinePeriod))}» дедлайнов нет.
               </div>
             ) : (
-              periodDeadlines.map((d) => {
+              allDeadlines.map((d) => {
+                if ('stageId' in d) return events.card(d, true);
                 const st = deadlineStatusMeta(d.status);
                 const kindLabel = d.kind === 'quiz' ? 'Тест' : 'Задание';
                 const effStr = d.effectiveDueAt ? formatMskDateTime(d.effectiveDueAt) : 'Без даты';

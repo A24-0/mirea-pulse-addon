@@ -72,3 +72,28 @@ def test_shared_profile(client, catalog, monkeypatch):
     profile.update(id="office", role="officer")
     assert client.get("/api/staff/certificates", headers=headers).status_code == 200
     assert client.post(url, headers=headers).status_code == 403
+
+
+def test_published_events(client, catalog):
+    from app.olympiad import events, parse_dates
+    from app.import_events import sync
+
+    assert parse_dates("1 ноября 2026 г. - 20 января 2027 г. 1 февраля – 1 марта 2027 г. 15 марта — 11 апреля 2027 г.") == [
+        "2027-01-20", "2027-03-01", "2027-04-11"
+    ]
+    assert len(list(events())) == 3
+    for item in events():
+        assert str(item.source).startswith("https://tbolimpiada.ru/nomination/")
+        assert item.registration == item.source
+        sync(catalog, item)
+        sync(catalog, item)
+        assert len(client.get("/api/events/" + item.id).json()["stages"]) == 3
+
+
+def test_points_policy(client, monkeypatch):
+    path = "/api/staff/certificates/policy"
+    monkeypatch.setenv("PULSE_DEFAULT_POINTS", "5")
+    assert client.get(path, headers=staff).json() == {"points": 5}
+    assert client.get(path, headers=student).status_code == 403
+    monkeypatch.setenv("PULSE_DEFAULT_POINTS", "unknown")
+    assert client.get(path, headers=staff).json() == {"points": None}
