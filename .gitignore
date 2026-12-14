@@ -1,0 +1,13 @@
+node_modules
+dist
+.DS_Store
+*.local
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+backend/data/
+.env
+.env.*
+backend/pulse-server
+backend/server
