@@ -38,3 +38,17 @@ def test_reschedule(client, catalog):
     assert after == {**before, "dueAt": after["dueAt"]}
     catalog.execute(text("UPDATE stages SET due_at=NULL"))
     assert calendar() == []
+
+
+def test_import(client, catalog):
+    import json
+    from pathlib import Path
+
+    from app.import_events import Event, sync
+
+    item = Event.model_validate(json.loads(Path("demo.json").read_text())[0])
+    sync(catalog, item)
+    item.stages[0].title = "Новый срок"
+    sync(catalog, item)
+    stages = client.get("/api/events/data-lab").json()["stages"]
+    assert len(stages) == 2 and stages[0]["title"] == "Новый срок"

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "data-lab",
+    "title": "Демо · Хакатон по анализу данных",
+    "description": "Участники проектируют базу данных и анализируют данные на Python.",
+    "organizer": "Учебная лаборатория",
+    "source": "https://example.org/data-lab",
+    "registration": "https://example.org/register",
+    "ends_at": "2027-03-20T18:00:00+03:00",
+    "subjects": ["Базы данных", "Программирование"],
+    "stages": [
+      {"id":"register","title":"Регистрация","due_at":"2027-03-01T18:00:00+03:00"},
+      {"id":"final","title":"Защита","due_at":null}
+    ]
+  }
+]
