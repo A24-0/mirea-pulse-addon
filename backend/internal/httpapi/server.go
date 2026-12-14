@@ -106,19 +106,22 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) authenticateRequest(r *http.Request) (domain.User, domain.Session, bool) {
-	token := extractToken(r)
-	if token == "" {
+	candidates := extractTokens(r)
+	if len(candidates) == 0 {
 		return domain.User{}, domain.Session{}, false
 	}
-	sess, err := s.store.GetSession(r.Context(), token)
-	if err != nil {
-		return domain.User{}, domain.Session{}, false
+	for _, token := range candidates {
+		sess, err := s.store.GetSession(r.Context(), token)
+		if err != nil {
+			continue
+		}
+		user, err := s.store.GetUser(r.Context(), sess.UserID)
+		if err != nil {
+			continue
+		}
+		return user, sess, true
 	}
-	user, err := s.store.GetUser(r.Context(), sess.UserID)
-	if err != nil {
-		return domain.User{}, domain.Session{}, false
-	}
-	return user, sess, true
+	return domain.User{}, domain.Session{}, false
 }
 
 func currentUser(r *http.Request) (domain.User, bool) {
@@ -131,17 +134,30 @@ func currentSession(r *http.Request) (domain.Session, bool) {
 	return sess, ok
 }
 
-func extractToken(r *http.Request) string {
+func extractTokens(r *http.Request) []string {
+	var tokens []string
 	auth := strings.TrimSpace(r.Header.Get("Authorization"))
 	if len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
 		if tok := strings.TrimSpace(auth[7:]); tok != "" {
-			return tok
+			tokens = append(tokens, tok)
 		}
 	}
-	if ck, err := r.Cookie(sessionCookieName); err == nil && strings.TrimSpace(ck.Value) != "" {
-		return strings.TrimSpace(ck.Value)
+	if ck, err := r.Cookie(sessionCookieName); err == nil {
+		if tok := strings.TrimSpace(ck.Value); tok != "" {
+			if len(tokens) == 0 || tokens[0] != tok {
+				tokens = append(tokens, tok)
+			}
+		}
 	}
-	return ""
+	return tokens
+}
+
+func extractToken(r *http.Request) string {
+	tokens := extractTokens(r)
+	if len(tokens) == 0 {
+		return ""
+	}
+	return tokens[0]
 }
 
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {

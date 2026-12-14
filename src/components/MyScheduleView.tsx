@@ -245,7 +245,7 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
             type="text"
             className="pulse-input"
             style={{ paddingLeft: 36, height: isMobile ? 38 : 34 }}
-            placeholder="Поиск группы, преподавателя или аудитории МИРЭА..."
+            placeholder="Группа, преподаватель или аудитория"
             value={query}
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 180)}
@@ -303,7 +303,7 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
 
       {savedSchedules.length === 0 ? (
         <div className="empty-day-card">
-          Нет сохранённых расписаний — воспользуйтесь поиском выше, чтобы закрепить группу, преподавателя или аудиторию.
+          Нет сохранённых расписаний. Найдите группу, преподавателя или аудиторию в поиске выше, чтобы закрепить.
         </div>
       ) : (
         <div className="schedule-list">

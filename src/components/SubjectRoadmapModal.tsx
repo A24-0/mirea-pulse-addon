@@ -397,7 +397,7 @@ export const SubjectRoadmapModal: React.FC<SubjectRoadmapModalProps> = ({
         {node.isStaleSdoDue && (
           <div className="pulse-alert-warning roadmap-stale-box">
             <WarningOutlined style={{ marginRight: 6 }} />
-            Дата в СДО устарела — фактический срок выровнен по расписанию группы {displayGroup}.
+            Дата в СДО устарела. Фактический срок выровнен по расписанию группы {displayGroup}.
           </div>
         )}
 
@@ -473,7 +473,7 @@ export const SubjectRoadmapModal: React.FC<SubjectRoadmapModalProps> = ({
             className="pulse-btn pulse-btn-primary roadmap-sdo-cta"
             data-testid="roadmap-sdo-link"
           >
-            <span>Перейти к заданию в СДО ↗</span>
+            <span>Открыть в СДО</span>
             <ExportOutlined />
           </a>
         )}
@@ -486,7 +486,7 @@ export const SubjectRoadmapModal: React.FC<SubjectRoadmapModalProps> = ({
       return (
         <div className="roadmap-state-box">
           <LoadingOutlined style={{ fontSize: 24, color: 'var(--ant-color-primary)' }} />
-          <span>Загружаем путь сдач...</span>
+          <span>Загружаем путь сдач…</span>
         </div>
       );
     }
@@ -514,7 +514,7 @@ export const SubjectRoadmapModal: React.FC<SubjectRoadmapModalProps> = ({
         <div className="roadmap-state-box" data-testid="roadmap-empty-state">
           <NodeIndexOutlined style={{ fontSize: 28, opacity: 0.45 }} />
           <div className="roadmap-empty-text">
-            Для этого предмета задания в СДО пока не найдены — синхронизируйте СДО
+            Для этого предмета задания в СДО пока не найдены. Нажмите <strong>Обновить СДО</strong> в разделе дедлайнов.
           </div>
         </div>
       );
@@ -820,7 +820,7 @@ export const SubjectRoadmapModal: React.FC<SubjectRoadmapModalProps> = ({
             {loading ? (
               <div className="roadmap-inspector-placeholder">
                 <LoadingOutlined />
-                <span>Загрузка деталей...</span>
+                <span>Загружаем детали…</span>
               </div>
             ) : selectedNode ? (
               <div className="roadmap-inspector-card">

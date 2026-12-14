@@ -72,16 +72,29 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   }
 
   let res: Response;
+  const timeoutMs =
+    path.startsWith('/api/sdo/sync') || path.startsWith('/api/deadlines') ? 100_000 : 45_000;
+  const timeoutController = !signal ? new AbortController() : null;
+  const timerId = timeoutController
+    ? window.setTimeout(() => timeoutController.abort(), timeoutMs)
+    : null;
   try {
     res = await fetch(path, {
       method,
       credentials: 'include',
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal,
+      signal: signal ?? timeoutController?.signal,
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
+      if (timeoutController && !signal) {
+        throw new ApiError(
+          408,
+          'ERR_TIMEOUT',
+          'Сервер слишком долго отвечает. Попробуйте повторить запрос.'
+        );
+      }
       throw err;
     }
     throw new ApiError(
@@ -89,6 +102,10 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
       'ERR_NETWORK',
       'Не удалось подключиться к серверу Пульс (localhost:8080). Проверьте, запущен ли бэкенд.'
     );
+  } finally {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+    }
   }
 
   const text = await res.text();
@@ -117,8 +134,8 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   return (parsed ?? {}) as T;
 }
 
-export async function getAuthAccounts(): Promise<{ accounts: DemoAccount[] }> {
-  return request<{ accounts: DemoAccount[] }>('/api/auth/accounts', {
+export async function getAuthAccounts(): Promise<{ accounts: DemoAccount[]; authenticated?: boolean }> {
+  return request<{ accounts: DemoAccount[]; authenticated?: boolean }>('/api/auth/accounts', {
     clearAuthOn401: false,
   });
 }
@@ -136,7 +153,13 @@ export async function login(payload: AuthLoginRequest): Promise<AuthLoginRespons
 }
 
 export async function getMe(): Promise<AuthMeResponse> {
-  return request<AuthMeResponse>('/api/auth/me');
+  const res = await request<AuthMeResponse>('/api/auth/me', {
+    clearAuthOn401: true,
+  });
+  if (res.sessionToken) {
+    setStoredSessionToken(res.sessionToken);
+  }
+  return res;
 }
 
 export async function logout(): Promise<{ ok: boolean }> {
@@ -197,7 +220,9 @@ export async function compareSchedule(params: {
 }
 
 export async function getPreferences(): Promise<{ preferences: UserPreferences }> {
-  return request<{ preferences: UserPreferences }>('/api/profile/preferences');
+  return request<{ preferences: UserPreferences }>('/api/profile/preferences', {
+    clearAuthOn401: false,
+  });
 }
 
 export async function updatePreferences(
@@ -206,6 +231,7 @@ export async function updatePreferences(
   return request<{ preferences: UserPreferences }>('/api/profile/preferences', {
     method: 'PUT',
     body: patch,
+    clearAuthOn401: false,
   });
 }
 

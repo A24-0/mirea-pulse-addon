@@ -3,6 +3,7 @@ import {
   CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  DownOutlined,
   ExclamationCircleOutlined,
   ExpandAltOutlined,
   HistoryOutlined,
@@ -41,9 +42,9 @@ import {
   toMskDateIso,
 } from '../utils/dateFormat';
 import { DeadlineDetailModal } from './DeadlineDetailModal';
-import { GroupSearchPicker } from './GroupSearchPicker';
 import { LessonWithDeadlinesCard } from './LessonWithDeadlinesCard';
 import { LiquidCalendarOverlay, LiquidOrigin } from './LiquidCalendarOverlay';
+import { LiquidNeckSelect } from './LiquidNeckSelect';
 import { attachDeadlinesToLessons, formatDeadlinePoints } from '../utils/lessonDeadlines';
 
 interface VisitingLogsViewProps {
@@ -316,33 +317,6 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
     }
   };
 
-  const renderCalendarModeToggle = (compact = false) => (
-    <div
-      className={`pulse-mode-segmented ${compact ? 'is-compact' : ''}`}
-      role="group"
-      aria-label="Режим отображения календаря"
-    >
-      <button
-        type="button"
-        className={`pulse-mode-seg-btn ${
-          calendarMode === 'schedule_and_deadlines' ? 'is-active' : ''
-        }`}
-        onClick={() => onChangeCalendarMode('schedule_and_deadlines')}
-      >
-        <CalendarOutlined />
-        <span>{compact ? 'Всё' : 'Расписание и дедлайны'}</span>
-      </button>
-      <button
-        type="button"
-        className={`pulse-mode-seg-btn ${calendarMode === 'deadlines_only' ? 'is-active' : ''}`}
-        onClick={() => onChangeCalendarMode('deadlines_only')}
-      >
-        <ClockCircleOutlined />
-        <span>Только дедлайны</span>
-      </button>
-    </div>
-  );
-
   const renderDayDeadlineCard = (d: AlignedDeadline) => {
     const st = deadlineStatusMeta(d.status);
     const kindLabel = d.kind === 'quiz' ? 'Тест СДО' : 'Дедлайн СДО';
@@ -411,8 +385,16 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             <div className="empty-day-card">
               Дедлайнов на {formatRuDate(selectedDate)} нет
               <div style={{ fontSize: 12, marginTop: 6, opacity: 0.75 }}>
-                Включён режим «Только дедлайны» — учебные пары скрыты
+                Включён режим «Только дедлайны». Учебные пары скрыты.
               </div>
+              <button
+                type="button"
+                className="pulse-btn"
+                style={{ marginTop: 10, height: 30, fontSize: 12 }}
+                onClick={() => onChangeCalendarMode('schedule_and_deadlines')}
+              >
+                Показать пары
+              </button>
             </div>
           )}
         </>
@@ -430,7 +412,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
         {scheduleLoading && !hasLessons ? (
           <div className="empty-day-card">
             <LoadingOutlined style={{ marginRight: 8 }} />
-            Загрузка расписания для {activeGroup}...
+            Загружаем расписание для {activeGroup}…
           </div>
         ) : !hasLessons && !hasDeadlines ? (
           <div className="empty-day-card">
@@ -502,31 +484,57 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
         sdoError.toLowerCase().includes('moodlesession') ||
         sdoError.toLowerCase().includes('авториз'));
 
+    const metaParts: string[] = [activeGroup];
+    if (studentSummary) {
+      metaParts.push(`Сдано ${studentSummary.submittedCount}`);
+    }
+
     return (
       <section className="deadlines-block" aria-label="Умные дедлайны СДО">
         <div className="deadlines-block-head">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h2 className="detail-section-title" style={{ margin: 0 }}>
-              Дедлайны
-            </h2>
-            <span className="lesson-pair-pill">
-              {activeGroup} · {periodDeadlines.length}
-            </span>
-            {studentSummary && (
-              <span className="student-submitted-pill">
-                <CheckCircleOutlined />
-                <span>Сдано вами: {studentSummary.submittedCount}</span>
-              </span>
-            )}
-            {undatedCount > 0 && (
-              <span style={{ fontSize: 12, color: 'var(--ant-color-text-tertiary)' }}>
-                Без даты в СДО: {undatedCount}
-              </span>
-            )}
+          <div className="deadlines-title-row">
+            <div className="deadlines-title-stack">
+              <div className="deadlines-title-line">
+                <h2 className="detail-section-title" style={{ margin: 0 }}>
+                  Дедлайны
+                </h2>
+                <span className="deadlines-count-chip">{periodDeadlines.length}</span>
+              </div>
+              <div className="deadlines-meta-line">{metaParts.join(' · ')}</div>
+            </div>
+
+            <div className="deadlines-mobile-actions">
+              <LiquidNeckSelect
+                value={deadlinePeriod}
+                options={periodTabs.map((t) => ({ id: t.id, label: t.label }))}
+                onChange={onChangeDeadlinePeriod}
+                ariaLabel="Период дедлайнов"
+                testId="deadlines-period-neck-select"
+                className="deadlines-period-neck-trigger"
+              />
+
+              <button
+                type="button"
+                className="pulse-btn deadlines-sync-btn"
+                disabled={syncingSdo}
+                aria-label={syncingSdo ? 'Обновляем СДО' : 'Обновить СДО'}
+                title={syncingSdo ? 'Обновляем СДО' : 'Обновить СДО'}
+                onClick={() => onSyncSdo()}
+              >
+                <SyncOutlined spin={syncingSdo} />
+                <span className="deadlines-sync-label">
+                  {syncingSdo ? 'Обновляем…' : 'Обновить СДО'}
+                </span>
+              </button>
+            </div>
           </div>
 
           <div className="deadlines-block-controls">
-            <div className="pulse-mode-segmented" role="tablist" aria-label="Период дедлайнов">
+            <div
+              className="pulse-mode-segmented deadlines-period-segmented"
+              role="tablist"
+              aria-label="Период дедлайнов"
+            >
               {periodTabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -540,16 +548,6 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                 </button>
               ))}
             </div>
-
-            <button
-              type="button"
-              className="pulse-btn"
-              disabled={syncingSdo}
-              onClick={() => onSyncSdo()}
-            >
-              <SyncOutlined spin={syncingSdo} />
-              <span>{syncingSdo ? 'Синхронизация...' : 'Синхронизировать СДО'}</span>
-            </button>
           </div>
         </div>
 
@@ -560,11 +558,10 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
         )}
 
         {lastSyncResult && !sdoError && (
-          <div className="deadlines-sync-banner">
-            <CheckCircleOutlined style={{ color: '#49aa19' }} />
+          <div className="deadlines-sync-banner" role="status">
+            <CheckCircleOutlined style={{ color: '#52c41a', flexShrink: 0 }} />
             <span>
-              Синхронизировано работ: <strong>{lastSyncResult.syncedActivities}</strong> (выровнено{' '}
-              {lastSyncResult.alignedCount}, источник: {lastSyncResult.source})
+              СДО обновлено · загружено заданий: <strong>{lastSyncResult.syncedActivities}</strong>
             </span>
           </div>
         )}
@@ -601,11 +598,11 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
         ) : deadlinesLoading ? (
           <div className="empty-day-card" style={{ padding: 24 }}>
             <LoadingOutlined style={{ marginRight: 8 }} />
-            Загрузка дедлайнов для {activeGroup}...
+            Загружаем дедлайны для {activeGroup}…
           </div>
         ) : periodDeadlines.length === 0 ? (
           <div className="empty-day-card" style={{ padding: 28 }}>
-            На период «{formatPeriodDaysLabel(parsePeriodDays(deadlinePeriod))}» дедлайнов нет.
+            На период «{formatPeriodDaysLabel(parsePeriodDays(deadlinePeriod))}» дедлайнов нет
           </div>
         ) : (
           <div className="deadlines-grid">
@@ -736,11 +733,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             <div className="m-page-header">
               <div className="m-page-header-left">
                 <h1 className="m-page-title">Журнал студента</h1>
-                <GroupSearchPicker
-                  variant="pill"
-                  activeGroup={activeGroup}
-                  onSelectGroup={onChangeActiveGroup}
-                />
+                <span className="lesson-pair-pill">{activeGroup}</span>
               </div>
               <div className="m-page-header-actions">
                 {selectedDate !== todayIso && (
@@ -749,15 +742,18 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                     className="m-today-btn"
                     aria-label="Вернуться на сегодня"
                     title="Вернуться на сегодня"
+                    data-testid="mobile-today-btn"
                     onClick={() => onSelectDate(todayIso)}
                   >
-                    <HistoryOutlined />
+                    Сегодня
                   </button>
                 )}
                 <button
                   type="button"
-                  className="m-calendar-liquid-trigger"
+                  className={`m-calendar-liquid-trigger ${liquidCalendarOpen ? 'is-open' : ''}`}
                   aria-label="Открыть календарь"
+                  aria-expanded={liquidCalendarOpen}
+                  aria-haspopup="dialog"
                   data-testid="mobile-calendar-trigger"
                   title="Открыть календарь"
                   onClick={(e) => openLiquidCalendarFromElement(e.currentTarget)}
@@ -767,12 +763,10 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
               </div>
             </div>
 
-            <div style={{ padding: '0 16px 8px' }}>{renderCalendarModeToggle(true)}</div>
-
             <div className="m-week-topbar">
               <button
                 type="button"
-                className="calendar-arrow-btn"
+                className="calendar-arrow-btn m-week-arrow-btn"
                 aria-label="Предыдущая неделя"
                 onClick={() => {
                   const nextDate = addDaysIso(selectedDate, -7);
@@ -791,12 +785,15 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                 aria-label="Выбрать месяц в календаре"
                 onClick={(e) => openLiquidCalendarFromElement(e.currentTarget)}
               >
-                {selectedMonthLabel} &nbsp;-&nbsp; {studyWeek} неделя
+                <span>
+                  {selectedMonthLabel} · {studyWeek} нед.
+                </span>
+                <DownOutlined className="m-open-calendar-chevron" aria-hidden="true" />
               </button>
 
               <button
                 type="button"
-                className="calendar-arrow-btn"
+                className="calendar-arrow-btn m-week-arrow-btn"
                 aria-label="Следующая неделя"
                 onClick={() => {
                   const nextDate = addDaysIso(selectedDate, 7);
@@ -937,11 +934,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
         <div className="pulse-card-header" style={{ flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <h1 className="pulse-page-title">Журнал студента</h1>
-            <GroupSearchPicker
-              variant="pill"
-              activeGroup={activeGroup}
-              onSelectGroup={onChangeActiveGroup}
-            />
+            <span className="lesson-pair-pill">{activeGroup}</span>
             {scheduleSource && (
               <span className="schedule-source-badge" title="Источник данных расписания">
                 {scheduleSource === 'live'
@@ -954,8 +947,6 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
           </div>
 
           <div className="pulse-header-actions" style={{ flexWrap: 'wrap' }}>
-            {renderCalendarModeToggle(false)}
-
             <button type="button" className="pulse-btn" onClick={onOpenScanner}>
               <ScanOutlined />
               <span>Сканер QR-кода</span>

@@ -106,7 +106,7 @@ export const DeadlineDetailModal: React.FC<DeadlineDetailModalProps> = ({ deadli
         {deadline.isStaleSdoDue && (
           <div className="pulse-alert-warning" style={{ marginBottom: 12, fontSize: 13 }}>
             <WarningOutlined style={{ marginRight: 6 }} />
-            В СДО указана устаревшая дата (вероятно, осталась от начала семестра или копирования курса).
+            В СДО указана устаревшая дата (возможно, осталась с начала семестра или копирования курса).
             Фактический срок выровнен по расписанию группы {deadline.groupId}.
           </div>
         )}
@@ -201,9 +201,12 @@ export const DeadlineDetailModal: React.FC<DeadlineDetailModalProps> = ({ deadli
         )}
 
         {deadline.alignmentReason && (
-          <div style={{ marginTop: 10, fontSize: 12, color: 'var(--ant-color-text-tertiary)' }}>
-            Правило выравнивания: <code>{deadline.alignmentReason}</code> ({deadline.strategy})
-          </div>
+          <details className="deadline-tech-details">
+            <summary>Как рассчитан срок</summary>
+            <div className="deadline-tech-details-body">
+              Правило: <code>{deadline.alignmentReason}</code> ({deadline.strategy})
+            </div>
+          </details>
         )}
 
         <div

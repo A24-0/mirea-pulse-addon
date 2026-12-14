@@ -293,9 +293,9 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
           </button>
 
           <div className="m-section-card">
-            <div className="m-section-card-title">Могу отметить группу</div>
+            <div className="m-section-card-title">Отметка посещений</div>
             <div className="m-section-card-sub">
-              Запросить доступ на изменение статусов посещений одногруппников.
+              Включите режим, чтобы отмечать посещение одногруппников на занятии.
             </div>
 
             <div className="m-resp-block">
@@ -309,8 +309,8 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
             </div>
 
             <div className="m-resp-block" style={{ marginBottom: 14 }}>
-              <div className="m-info-label">Желающий</div>
-              <div style={{ fontSize: 14, marginTop: 2 }}>-</div>
+              <div className="m-info-label">Запрос доступа</div>
+              <div style={{ fontSize: 14, marginTop: 2 }}>Нет</div>
             </div>
 
             <button
@@ -319,7 +319,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
               onClick={() => setCanMarkGroup((v) => !v)}
             >
               <SyncOutlined />
-              <span>{canMarkGroup ? 'Режим отметки включён' : 'Уже ответственный (вкл. отметку)'}</span>
+              <span>{canMarkGroup ? 'Завершить отметку' : 'Включить отметку'}</span>
             </button>
           </div>
 
@@ -361,8 +361,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
 
               {!canMarkGroup && (
                 <div className="m-roster-alert">
-                  Вы не можете отмечать посещения на этом занятии. Нажмите кнопку выше для включения
-                  редактирования.
+                  Чтобы отмечать одногруппников, нажмите <strong>Включить отметку</strong> выше.
                 </div>
               )}
 
@@ -566,7 +565,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
                   onClick={() => setCanMarkGroup((v) => !v)}
                 >
                   <TeamOutlined />
-                  <span>{canMarkGroup ? 'Режим отметки включён' : 'Могу отметить группу'}</span>
+                  <span>{canMarkGroup ? 'Завершить отметку' : 'Включить отметку'}</span>
                 </button>
                 <button type="button" className="pulse-btn" onClick={() => setStatsOpen(true)}>
                   <BarChartOutlined />
@@ -582,7 +581,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
                 onClick={() => setRosterExpanded((v) => !v)}
               >
                 <span>
-                  {lesson.groupName} — Отмечено {markedCount} из {roster.length}
+                  {lesson.groupName} · Отмечено {markedCount} из {roster.length}
                 </span>
                 {rosterExpanded ? <UpOutlined /> : <DownOutlined />}
               </button>
@@ -611,8 +610,8 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
                         disabled={!canMarkGroup}
                         title={
                           canMarkGroup
-                            ? 'Нажмите, чтобы переключить статус (+ / Н / —)'
-                            : 'Включите «Могу отметить группу» для редактирования'
+                            ? 'Переключить статус (+ / Н / —)'
+                            : 'Включите режим отметки, чтобы менять статусы'
                         }
                         style={!canMarkGroup ? { cursor: 'default', opacity: 0.9 } : undefined}
                         onClick={() => handleToggleStudent(st.id, st.isStarosta)}

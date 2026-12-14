@@ -11,3 +11,5 @@ backend/data/
 .env.*
 backend/pulse-server
 backend/server
+test-results/
+playwright-report/

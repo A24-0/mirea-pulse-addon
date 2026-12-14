@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -26,8 +27,10 @@ func (s *Server) handleListDemoAccounts(w http.ResponseWriter, r *http.Request) 
 		s.writeError(w, http.StatusInternalServerError, "ERR_STORE", "Не удалось загрузить демо-аккаунты")
 		return
 	}
+	_, _, authenticated := s.authenticateRequest(r)
 	s.writeJSON(w, http.StatusOK, map[string]any{
-		"accounts": accounts,
+		"accounts":      accounts,
+		"authenticated": authenticated,
 	})
 }
 
@@ -156,26 +159,64 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var loginDeadlines []domain.AlignedDeadline
 	var loginDeadlinesCache *domain.GroupDeadlineCacheMeta
 	var freshActs []domain.SdoActivity
-	if dls, acts, meta, dlErr := s.ensureGroupDeadlines(r.Context(), targetGroup, moodleSession, nil, nowMSK, false); dlErr == nil {
+	warmupCtx, warmupCancel := context.WithTimeout(r.Context(), 8*time.Second)
+	dls, acts, meta, dlErr := s.ensureGroupDeadlines(warmupCtx, targetGroup, moodleSession, nil, nowMSK, false)
+	warmupCancel()
+	if dlErr == nil {
 		loginDeadlines = dls
 		freshActs = acts
 		metaCopy := meta
 		loginDeadlinesCache = &metaCopy
 	} else {
 		s.logger.Warn("login_deadlines_warmup_failed", "group", targetGroup, "err", dlErr)
+		// If live SDO scraping exceeded the login budget, finish it asynchronously so login returns promptly.
+		if strings.TrimSpace(moodleSession) != "" && errors.Is(warmupCtx.Err(), context.DeadlineExceeded) {
+			bgGroup := targetGroup
+			bgSession := moodleSession
+			bgUserID := persistedUser.ID
+			bgNow := nowMSK
+			go func() {
+				bgCtx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+				defer cancel()
+				_, bgActs, bgMeta, bgErr := s.ensureGroupDeadlines(bgCtx, bgGroup, bgSession, nil, bgNow, false)
+				if bgErr != nil {
+					s.logger.Warn("login_deadlines_bg_warmup_failed", "group", bgGroup, "err", bgErr)
+					return
+				}
+				if bgActs != nil {
+					cacheGroup := bgGroup
+					cacheSource := "live"
+					if bgMeta.Group != "" {
+						cacheGroup = bgMeta.Group
+					}
+					if bgMeta.Source != "" {
+						cacheSource = bgMeta.Source
+					}
+					if err := s.saveStudentSubmissionsFromActivities(bgCtx, bgUserID, cacheGroup, cacheSource, bgActs, bgNow); err != nil {
+						s.logger.Warn("login_bg_save_student_submissions_failed", "userId", bgUserID, "err", err)
+					}
+				}
+			}()
+		}
 		if strings.TrimSpace(moodleSession) != "" {
-			if dls, _, meta, fbErr := s.ensureGroupDeadlines(r.Context(), targetGroup, "", nil, nowMSK, false); fbErr == nil {
+			if stored, listErr := s.store.ListGroupDeadlines(r.Context(), targetGroup); listErr == nil && len(stored) > 0 {
+				loginDeadlines = stored
+				if cMeta, found, metaErr := s.store.GetGroupCacheMeta(r.Context(), targetGroup); metaErr == nil && found {
+					cMeta.Cached = true
+					loginDeadlinesCache = &cMeta
+				}
+			} else if dls, _, fbMeta, fbErr := s.ensureGroupDeadlines(r.Context(), targetGroup, "", nil, nowMSK, false); fbErr == nil {
 				loginDeadlines = dls
-				metaCopy := meta
+				metaCopy := fbMeta
 				loginDeadlinesCache = &metaCopy
 			}
 		}
 		if loginDeadlinesCache == nil {
 			if stored, listErr := s.store.ListGroupDeadlines(r.Context(), targetGroup); listErr == nil && len(stored) > 0 {
 				loginDeadlines = stored
-				if meta, found, metaErr := s.store.GetGroupCacheMeta(r.Context(), targetGroup); metaErr == nil && found {
-					meta.Cached = true
-					loginDeadlinesCache = &meta
+				if cMeta, found, metaErr := s.store.GetGroupCacheMeta(r.Context(), targetGroup); metaErr == nil && found {
+					cMeta.Cached = true
+					loginDeadlinesCache = &cMeta
 				}
 			}
 		}
@@ -253,15 +294,36 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	user, _ := currentUser(r)
+	sess, hasSess := currentSession(r)
 	prefs, err := s.store.GetPreferences(r.Context(), user.ID, user.GroupTitle)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "ERR_STORE", "Не удалось загрузить профиль")
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]any{
+
+	// Sliding session refresh: extend expiration when past half TTL so active users stay signed in.
+	if hasSess && sess.Token != "" {
+		ttl := s.cfg.SessionTTL
+		if ttl <= 0 {
+			ttl = 7 * 24 * time.Hour
+		}
+		nowUTC := s.nowFn().UTC()
+		if sess.ExpiresAt.IsZero() || sess.ExpiresAt.Sub(nowUTC) < ttl/2 {
+			sess.ExpiresAt = nowUTC.Add(ttl)
+			if err := s.store.CreateSession(r.Context(), sess); err == nil {
+				s.setSessionCookie(w, sess.Token, sess.ExpiresAt)
+			}
+		}
+	}
+
+	resp := map[string]any{
 		"user":        user,
 		"preferences": prefs,
-	})
+	}
+	if hasSess && sess.Token != "" {
+		resp["sessionToken"] = sess.Token
+	}
+	s.writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
