@@ -120,6 +120,8 @@ describe('compact subject roadmap', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Программирование' }));
     expect(openMap).toHaveBeenCalledWith('Программирование');
     expect(openLesson).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('lesson-roadmap-btn')).toBeNull();
+    expect(screen.getByRole('img', {name:'Посещаемость: не отмечена'})).toBeTruthy();
     await userEvent.click(screen.getByRole('link', { name: '101' }));
     expect(openLesson).toHaveBeenCalledWith('lesson-1');
   });

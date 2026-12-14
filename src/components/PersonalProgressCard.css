@@ -1,0 +1,56 @@
+.personal-progress {
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  color: var(--ant-color-text);
+  background: var(--ant-color-bg-container);
+  font-size: 13px;
+}
+.personal-progress.is-compact {
+  padding: 12px;
+  margin: 14px 0 0;
+}
+.personal-progress-row,
+.personal-progress-caption,
+.personal-progress-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.personal-progress-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+}
+.personal-progress-level > .anticon {
+  color: var(--ant-color-primary);
+}
+.personal-progress-row strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.personal-progress-row strong > span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ant-color-text-secondary);
+}
+.personal-progress-caption {
+  font-size: 11px;
+  color: var(--ant-color-text-secondary);
+}
+.personal-progress-track {
+  height: 4px;
+  background: var(--ant-color-border-secondary);
+  margin: 10px 0 7px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.personal-progress-track > div {
+  height: 100%;
+  background: var(--ant-color-primary);
+  border-radius: inherit;
+}

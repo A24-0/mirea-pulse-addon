@@ -5,8 +5,10 @@ import { ApiError, getSubjectRoadmap } from '../api/client';
 import { RoadmapNode, SubjectRoadmapResponse } from '../types';
 import { formatMskDateTime } from '../utils/dateFormat';
 import './SubjectRoadmapModal.css';
+import { PersonalProgressCard } from './PersonalProgressCard';
 
 export interface SubjectRoadmapModalProps {
+  userId?: string;
   subject: string;
   subjectId?: string;
   activeGroup: string;
@@ -25,6 +27,7 @@ function safeSdoLink(value: string): string | undefined {
 }
 export function SubjectRoadmapModal({
   subject,
+  userId,
   subjectId,
   activeGroup,
   isMobile = false,
@@ -149,7 +152,9 @@ export function SubjectRoadmapModal({
                     {data.maxPoints > 0 || data.earnedPoints > 0 ? (
                       <>
                         {pointsFormat.format(data.earnedPoints)}{' '}
-                        {data.maxPoints > 0 && <small>/ {pointsFormat.format(data.maxPoints)}</small>}
+                        {data.maxPoints > 0 && (
+                          <small>/ {pointsFormat.format(data.maxPoints)}</small>
+                        )}
                       </>
                     ) : (
                       <small>Нет данных</small>
@@ -167,6 +172,7 @@ export function SubjectRoadmapModal({
               >
                 <div style={{ width: `${data.progressPercent}%` }} />
               </div>
+              <PersonalProgressCard userId={userId} compact />
             </>
           )}
         </header>

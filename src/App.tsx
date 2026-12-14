@@ -1054,6 +1054,7 @@ export function App() {
   const roadmapModalElement =
     roadmapSubject !== null && authChecked && !authModalOpen ? (
       <SubjectRoadmapModal
+        userId={authUser?.id}
         key={roadmapSubject + ':' + (authUser?.id ?? 'guest')}
         subject={roadmapSubject}
         subjectId={roadmapSubjectId}

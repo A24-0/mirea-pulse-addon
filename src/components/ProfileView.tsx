@@ -45,6 +45,7 @@ import {
   periodCodeForDays,
 } from '../utils/dateFormat';
 import { GroupSearchPicker } from './GroupSearchPicker';
+import { PersonalProgressCard } from './PersonalProgressCard';
 
 interface ProfileViewProps {
   isMobile?: boolean;
@@ -342,6 +343,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
 
         {/* Onboarding card */}
+        <PersonalProgressCard key={user?.id ?? 'guest'} userId={user?.id} />
         <div className="profile-group-box" style={{ marginBottom: 16 }}>
           <div className="profile-list-row">
             <span className="profile-row-left">

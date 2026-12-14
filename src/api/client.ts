@@ -8,6 +8,7 @@ import {
   DeadlinesResponse,
   DemoAccount,
   PreferencesPatch,
+  PersonalGamification,
   ScheduleCompareResult,
   ScheduleResult,
   ScheduleTarget,
@@ -137,6 +138,10 @@ export async function login(payload: AuthLoginRequest): Promise<AuthLoginRespons
 
 export async function getMe(): Promise<AuthMeResponse> {
   return request<AuthMeResponse>('/api/auth/me');
+}
+
+export function getPersonalGamification(signal?: AbortSignal): Promise<PersonalGamification> {
+  return request('/api/profile/gamification', { signal, clearAuthOn401: false });
 }
 
 export async function logout(): Promise<{ ok: boolean }> {

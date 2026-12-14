@@ -9,6 +9,7 @@ import (
 
 // Config holds runtime configuration loaded from environment variables.
 type Config struct {
+	XPPerLevel              int
 	OnTimeSubmissionXP      int
 	Port                    string
 	DBPath                  string
@@ -52,6 +53,7 @@ func Load() Config {
 	}
 
 	return Config{
+		XPPerLevel:              envNonnegativeInt("XP_PER_LEVEL", 100),
 		OnTimeSubmissionXP:      envNonnegativeInt("ON_TIME_SUBMISSION_XP", 10),
 		Port:                    envOrDefault("PORT", "8080"),
 		DBPath:                  envOrDefault("DB_PATH", "data/pulse.db"),

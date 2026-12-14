@@ -19,6 +19,18 @@
   font: inherit;
   cursor: pointer;
 }
+.lesson-subject-icon {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--ant-color-text-tertiary);
+}
+.lesson-open-link {
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.lesson-open-link:hover {
+  color: var(--ant-color-primary);
+}
 .lesson-subject-roadmap:hover {
   color: var(--ant-color-primary);
 }
@@ -27,22 +39,21 @@
   outline-offset: 3px;
   border-radius: 3px;
 }
-.lesson-card-top.lesson-card-body-link {
-  display: flex;
-}
 .compact-roadmap {
-  width: min(720px, 100%);
-  max-height: min(900px, calc(100dvh - 56px));
+  width: min(680px, 100%);
+  max-height: min(820px, calc(100dvh - 56px));
   display: flex;
   flex-direction: column;
-  border-radius: 22px;
+  border-radius: 16px;
+  border: 1px solid var(--ant-color-border-secondary);
   background: var(--ant-color-bg-container);
   color: var(--ant-color-text);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.2);
   overflow: hidden;
 }
 .compact-roadmap-header {
-  padding: 26px;
+  flex-shrink: 0;
+  padding: 20px;
   border-bottom: 1px solid var(--ant-color-border-secondary);
 }
 .compact-roadmap-heading {
@@ -56,15 +67,13 @@
 }
 .compact-roadmap-heading h2 {
   margin: 4px 0 7px;
-  font-size: 23px;
+  font-size: 20px;
   line-height: 1.3;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
 .compact-roadmap-eyebrow {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-size: 12px;
   color: var(--ant-color-text-secondary);
 }
 .compact-roadmap-group {
@@ -74,8 +83,8 @@
 .compact-roadmap-metrics {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px 34px;
-  margin-top: 24px;
+  gap: 14px 28px;
+  margin-top: 18px;
 }
 .compact-roadmap-metrics > div {
   display: flex;
@@ -87,7 +96,7 @@
   color: var(--ant-color-text-secondary);
 }
 .compact-roadmap-metrics strong {
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1.2;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -114,9 +123,10 @@
   transition: width 0.2s;
 }
 .compact-roadmap-content {
-  padding: 24px;
+  min-height: 0;
+  padding: 16px 20px;
   overflow-y: auto;
-  background: var(--ant-color-bg-layout);
+  background: var(--ant-color-bg-container);
   overscroll-behavior: contain;
 }
 .compact-roadmap-list {
@@ -125,7 +135,7 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 .compact-roadmap-item {
   position: relative;
@@ -134,14 +144,14 @@
   content: '';
   position: absolute;
   width: 2px;
-  left: 36px;
+  left: 30px;
   top: 100%;
-  height: 14px;
+  height: 10px;
   background: var(--ant-color-border);
 }
 .compact-roadmap-card {
   border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--ant-color-bg-container);
   overflow: hidden;
 }
@@ -153,7 +163,7 @@
   border: 0;
   color: inherit;
   background: transparent;
-  padding: 18px 16px;
+  padding: 14px 12px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -173,13 +183,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
   background: color-mix(in srgb, var(--ant-color-primary) 12%, transparent);
   color: var(--ant-color-primary);
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 650;
 }
 .is-submitted .compact-roadmap-marker {
@@ -238,7 +248,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding: 14px 18px 18px 70px;
+  padding: 12px 14px 14px 60px;
   border-top: 1px solid var(--ant-color-border-secondary);
   font-size: 12px;
   color: var(--ant-color-text-secondary);
@@ -268,26 +278,28 @@
   border-radius: 10px;
 }
 .compact-roadmap-footer {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px 12px;
-  padding: 14px 26px;
+  padding: 12px 20px;
   font-size: 11px;
   color: var(--ant-color-text-secondary);
   border-top: 1px solid var(--ant-color-border-secondary);
 }
 .compact-roadmap-backdrop.is-mobile {
   padding: 0;
+  align-items: flex-end;
 }
 .is-mobile .compact-roadmap {
   width: 100%;
-  height: 100dvh;
+  height: auto;
   max-height: 100dvh;
-  border-radius: 0;
+  border-radius: 16px 16px 0 0;
 }
 .is-mobile .compact-roadmap-content {
-  flex: 1;
+  flex: 0 1 auto;
 }
 @media (max-width: 520px) {
   .compact-roadmap-backdrop {

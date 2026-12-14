@@ -84,6 +84,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/profile/preferences", s.requireAuth(s.handleGetPreferences))
 	mux.HandleFunc("PUT /api/profile/preferences", s.requireAuth(s.handleUpdatePreferences))
 	mux.HandleFunc("GET /api/profile/submissions", s.requireAuth(s.handleGetProfileSubmissions))
+	mux.HandleFunc("GET /api/profile/gamification", s.requireAuth(s.handleGetPersonalGamification))
 
 	mux.HandleFunc("GET /api/deadlines", s.handleGetDeadlines)
 	mux.HandleFunc("GET /api/subjects/roadmap", s.handleGetSubjectRoadmap)

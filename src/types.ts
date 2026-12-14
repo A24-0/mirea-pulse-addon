@@ -242,6 +242,16 @@ export interface SubjectRoadmapResponse {
   nodes: RoadmapNode[];
 }
 
+export interface PersonalGamification {
+  totalXp: number;
+  level: number;
+  xpInLevel: number;
+  xpPerLevel: number;
+  xpRemaining: number;
+  rewardedAssignments: number;
+  dataSource: string;
+}
+
 export interface AuthChallengeInfo {
   kind: string;
   message: string;
