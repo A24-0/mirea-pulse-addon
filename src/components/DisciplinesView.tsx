@@ -165,14 +165,20 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
             const practicePct = Math.min(100, (practiceScore / d.maxScore) * 100);
             const attPct = Math.min(100 - practicePct, (attScore / d.maxScore) * 100);
             const thresholdPct = Math.min(95, (d.passThreshold / d.maxScore) * 100);
-            const passed = d.score >= d.passThreshold;
+            const passed = d.score >= d.passThreshold || /зачтено/i.test(d.forecast);
+            const atmoToneClass =
+              d.passThreshold <= 0
+                ? 'is-atmo-dusk'
+                : passed
+                  ? 'is-atmo-teal'
+                  : 'is-atmo-ember';
             const needed = Math.max(
               0,
               Math.ceil((d.passThreshold - d.score) / (d.attendanceBonus || 2.5))
             );
 
             return (
-              <div key={d.id} className="discipline-card">
+              <div key={d.id} className={`discipline-card ${atmoToneClass}`}>
                 <button
                   type="button"
                   className="discipline-card-body"
@@ -197,7 +203,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
 
                   <div className="brs-row">
                     <span style={{ color: 'var(--ant-color-text-tertiary)' }}>БРС</span>
-                    <span style={{ fontWeight: 600, color: 'var(--ant-color-text)' }}>
+                    <span className="discipline-score-val">
                       {d.score} из {d.maxScore}
                     </span>
                   </div>

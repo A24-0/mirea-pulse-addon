@@ -55,7 +55,7 @@ export const DeadlineDetailModal: React.FC<DeadlineDetailModalProps> = ({ deadli
       aria-labelledby="deadline-modal-title"
     >
       <div
-        className="pulse-modal pulse-deadline-modal"
+        className={`pulse-modal pulse-deadline-modal is-${deadline.status}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pulse-modal-header" style={{ alignItems: 'flex-start', gap: 12 }}>

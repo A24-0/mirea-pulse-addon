@@ -9,6 +9,7 @@ import {
   InfoCircleOutlined,
   LeftOutlined,
   LoadingOutlined,
+  NodeIndexOutlined,
   RightOutlined,
   SyncOutlined,
   WarningOutlined,
@@ -995,11 +996,18 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                 const pointsLabel = formatDeadlinePoints(d.points, d.maxPoints);
 
                 return (
-                  <button
+                  <div
                     key={d.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     className={`deadline-card ${st.cls}`}
                     onClick={() => onSelectDeadline(d)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectDeadline(d);
+                      }
+                    }}
                   >
                     <div className="lesson-card-top">
                       <div className="lesson-badges">
@@ -1031,18 +1039,38 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                       </div>
                     )}
 
-                    {d.divergenceHint && (
-                      <div className="deadline-card-hint">{d.divergenceHint}</div>
-                    )}
+                    <div className="deadline-card-footer">
+                      <div className="deadline-card-meta">
+                        {d.divergenceHint && (
+                          <div className="deadline-card-hint">{d.divergenceHint}</div>
+                        )}
 
-                    {d.isStaleSdoDue && (
-                      <div style={{ marginTop: 6 }}>
-                        <span className="deadline-stale-pill">
-                          <WarningOutlined /> Дата в СДО устарела
-                        </span>
+                        {d.isStaleSdoDue && (
+                          <div style={{ marginTop: 6 }}>
+                            <span className="deadline-stale-pill">
+                              <WarningOutlined /> Дата в СДО устарела
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </button>
+
+                      {onOpenRoadmap && d.subjectName && (
+                        <button
+                          type="button"
+                          className="lesson-roadmap-btn deadline-roadmap-btn"
+                          data-testid="deadline-roadmap-btn"
+                          title={`Путь сдач: ${d.subjectName}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenRoadmap(d.subjectName);
+                          }}
+                        >
+                          <NodeIndexOutlined />
+                          <span>Путь сдач</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 );
               })
             )}

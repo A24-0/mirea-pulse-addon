@@ -677,10 +677,19 @@ export const SubjectRoadmapModal: React.FC<SubjectRoadmapModalProps> = ({
         aria-valuemin={0}
         aria-valuemax={100}
       >
-        <div
-          className="roadmap-progress-fill"
-          style={{ width: `${progressPct}%` }}
-        />
+        <div className="roadmap-progress-rail" aria-hidden="true">
+          <div
+            className="roadmap-progress-fill"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+        {progressPct > 0 && (
+          <span
+            className="roadmap-progress-dot"
+            style={{ left: `${progressPct}%` }}
+            aria-hidden="true"
+          />
+        )}
       </div>
     </div>
   );

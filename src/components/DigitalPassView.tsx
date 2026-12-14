@@ -38,7 +38,7 @@ export const DigitalPassView: React.FC<DigitalPassViewProps> = ({
       </div>
 
       <div className="detail-two-col">
-        <div className="detail-panel">
+        <div className="detail-panel digital-pass-hero">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
             <IdcardOutlined style={{ color: 'var(--ant-color-primary)', fontSize: 18 }} />
             <h2 className="detail-section-title" style={{ margin: 0 }}>
@@ -53,18 +53,21 @@ export const DigitalPassView: React.FC<DigitalPassViewProps> = ({
             </div>
             <div className="detail-row">
               <span className="detail-label">Шифр</span>
-              <span className="detail-value">
+              <span className="detail-value digital-pass-code">
                 {studentCode} ({activeGroup})
               </span>
             </div>
             <div className="detail-row">
               <span className="detail-label">Статус</span>
-              <span className="nfc-status-pill">{user ? 'Активный' : 'Демо-режим'}</span>
+              <span className="nfc-status-pill">
+                <span className="nfc-status-dot" aria-hidden="true" />
+                <span>{user ? 'Активный' : 'Демо-режим'}</span>
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="detail-panel">
+        <div className="detail-panel digital-pass-info-card">
           <h2 className="detail-section-title">К вашему аккаунту привязан активный пропуск</h2>
           <p style={{ margin: '0 0 20px', color: 'var(--ant-color-text-secondary)', fontSize: 14 }}>
             Подключите электронную версию пропуска, чтобы использовать ваше устройство для прохода в

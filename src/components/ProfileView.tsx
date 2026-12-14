@@ -319,32 +319,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         )}
 
         {/* User identity header */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 14,
-            flexWrap: 'wrap',
-            marginBottom: 20,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div className="profile-hero-card">
+          <div className="profile-hero-identity">
             <div className="profile-avatar-square">{initials}</div>
-            <div>
+            <div className="profile-hero-meta">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 16, fontWeight: 600 }}>{displayName}</span>
+                <span className="profile-hero-name">{displayName}</span>
                 {user && (
                   <span className="lesson-pair-pill" style={{ fontSize: 12 }}>
                     {formatRoleLabel(user.role)}
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 13, color: 'var(--ant-color-text-tertiary)' }}>
-                {displayEmail}
-              </div>
+              <div className="profile-hero-email">{displayEmail}</div>
               {user && (
-                <div style={{ fontSize: 12, color: 'var(--ant-color-text-secondary)', marginTop: 2 }}>
+                <div className="profile-hero-source">
                   {formatAuthSourceLabel(user.authSource, user.sdoConnected)}
                 </div>
               )}

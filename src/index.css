@@ -1,4 +1,5 @@
-:root {
+:root,
+body.dark {
   --ant-font-family: "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --ant-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
 
@@ -23,6 +24,42 @@
   --ant-color-error: #dc4446;
   --ant-purple-6: #642ab5;
   --ant-magenta-6: #cb2b83;
+
+  /* Atmospheric Obsidian & Diffused Edge-Bloom Design Tokens */
+  --atmo-obsidian: #1a2029;
+  --atmo-obsidian-elev: #212834;
+  --atmo-rim: rgba(255, 255, 255, 0.14);
+  --atmo-specular: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --atmo-teal-bloom:
+    radial-gradient(ellipse 115% 95% at 92% 12%, rgba(136, 184, 172, 0.44) 0%, transparent 62%),
+    radial-gradient(ellipse 100% 90% at 88% 98%, rgba(122, 168, 158, 0.36) 0%, transparent 64%),
+    linear-gradient(135deg, #1b4649 0%, #2a6362 52%, #4c827b 100%);
+  --atmo-ember-bloom:
+    radial-gradient(ellipse 110% 90% at 90% 100%, rgba(226, 118, 86, 0.48) 0%, transparent 62%),
+    radial-gradient(ellipse 95% 85% at 15% 10%, rgba(132, 62, 52, 0.38) 0%, transparent 65%),
+    linear-gradient(135deg, #352225 0%, #5c312b 52%, #9a4f3d 100%);
+  --atmo-cobalt-bloom:
+    radial-gradient(ellipse 115% 95% at 90% 14%, rgba(154, 178, 206, 0.36) 0%, transparent 62%),
+    radial-gradient(ellipse 100% 90% at 85% 98%, rgba(168, 152, 146, 0.24) 0%, transparent 64%),
+    linear-gradient(135deg, #21344c 0%, #324c6b 52%, #526e8d 100%);
+  --atmo-dusk-bloom:
+    radial-gradient(ellipse 110% 90% at 88% 12%, rgba(186, 164, 152, 0.36) 0%, transparent 64%),
+    radial-gradient(ellipse 95% 85% at 12% 92%, rgba(56, 84, 118, 0.42) 0%, transparent 68%),
+    linear-gradient(135deg, #24354a 0%, #3a4a5e 52%, #6e686b 100%);
+  --atmo-lime-dot: #d4e665;
+
+  --atmo-teal-rim: rgba(154, 202, 190, 0.34);
+  --atmo-teal-rim-hover: rgba(184, 224, 214, 0.54);
+  --atmo-ember-rim: rgba(235, 146, 118, 0.36);
+  --atmo-ember-rim-hover: rgba(245, 172, 148, 0.56);
+  --atmo-cobalt-rim: rgba(164, 188, 214, 0.30);
+  --atmo-cobalt-rim-hover: rgba(192, 212, 234, 0.52);
+  --atmo-dusk-rim: rgba(196, 178, 168, 0.30);
+  --atmo-dusk-rim-hover: rgba(218, 202, 192, 0.48);
+
+  --atmo-radius-card: 16px;
+  --atmo-radius-modal: 22px;
+  --atmo-radius-pill: 999px;
 
   color-scheme: dark;
   scrollbar-color: #4a4a4a #1f1f1f;
@@ -1016,15 +1053,67 @@ button {
 
 .discipline-card {
   text-align: left;
-  background-color: var(--ant-color-bg-container);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 14px;
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-dusk-bloom);
+  border: 1px solid var(--atmo-rim);
+  border-radius: var(--atmo-radius-card);
   padding: 16px;
-  transition: border-color 0.2s ease;
+  box-shadow:
+    var(--atmo-specular),
+    0 8px 24px -14px rgba(0, 0, 0, 0.55);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.18s ease;
 }
 
 .discipline-card:hover {
-  border-color: var(--ant-color-primary);
+  border-color: var(--atmo-dusk-rim-hover);
+}
+
+.discipline-card.is-atmo-teal {
+  background-image: var(--atmo-teal-bloom);
+  border-color: var(--atmo-teal-rim);
+  box-shadow:
+    var(--atmo-specular),
+    0 10px 26px -14px rgba(17, 60, 61, 0.65);
+}
+
+.discipline-card.is-atmo-teal:hover {
+  border-color: var(--atmo-teal-rim-hover);
+}
+
+.discipline-card.is-atmo-ember {
+  background-image: var(--atmo-ember-bloom);
+  border-color: var(--atmo-ember-rim);
+  box-shadow:
+    var(--atmo-specular),
+    0 10px 26px -14px rgba(160, 52, 26, 0.55);
+}
+
+.discipline-card.is-atmo-ember:hover {
+  border-color: var(--atmo-ember-rim-hover);
+}
+
+.discipline-card.is-atmo-dusk {
+  background-image: var(--atmo-dusk-bloom);
+  border-color: var(--atmo-dusk-rim);
+}
+
+.discipline-card.is-atmo-dusk:hover {
+  border-color: var(--atmo-dusk-rim-hover);
+}
+
+body.light .discipline-card {
+  box-shadow:
+    var(--atmo-specular),
+    0 6px 20px -12px rgba(15, 23, 42, 0.12);
+}
+
+.discipline-score-val {
+  font-weight: 600;
+  color: var(--ant-color-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .discipline-title {
@@ -1363,6 +1452,46 @@ body.light {
   --ant-color-success: #52c41a;
   --ant-color-error: #ff4d4f;
 
+  /* Light-Mist High-Contrast Atmospheric Equivalents */
+  --atmo-obsidian: #ffffff;
+  --atmo-obsidian-elev: #f8fafc;
+  --atmo-rim: rgba(15, 23, 42, 0.10);
+  --atmo-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --atmo-teal-bloom: radial-gradient(
+    ellipse 94% 80% at 96% 102%,
+    rgba(94, 150, 140, 0.20) 0%,
+    rgba(17, 60, 61, 0.07) 42%,
+    transparent 76%
+  );
+  --atmo-ember-bloom: radial-gradient(
+    ellipse 96% 78% at 88% 104%,
+    rgba(224, 90, 51, 0.17) 0%,
+    rgba(160, 52, 26, 0.06) 40%,
+    transparent 76%
+  );
+  --atmo-cobalt-bloom: radial-gradient(
+    ellipse 94% 80% at 92% 102%,
+    rgba(92, 118, 144, 0.16) 0%,
+    rgba(26, 42, 62, 0.05) 42%,
+    transparent 76%
+  );
+  --atmo-dusk-bloom: radial-gradient(
+    ellipse 100% 82% at 86% 0%,
+    rgba(155, 133, 121, 0.16) 0%,
+    rgba(26, 45, 71, 0.06) 44%,
+    transparent 78%
+  );
+  --atmo-lime-dot: #65a30d;
+
+  --atmo-teal-rim: rgba(45, 118, 107, 0.34);
+  --atmo-teal-rim-hover: rgba(34, 102, 92, 0.52);
+  --atmo-ember-rim: rgba(212, 74, 38, 0.34);
+  --atmo-ember-rim-hover: rgba(196, 58, 26, 0.54);
+  --atmo-cobalt-rim: rgba(92, 118, 144, 0.30);
+  --atmo-cobalt-rim-hover: rgba(70, 96, 122, 0.48);
+  --atmo-dusk-rim: rgba(118, 104, 96, 0.24);
+  --atmo-dusk-rim-hover: rgba(94, 82, 76, 0.40);
+
   color-scheme: light;
   scrollbar-color: #c1c1c1 #f5f5f5;
 }
@@ -1532,12 +1661,65 @@ body.light .pulse-alert-warning {
 /* ==========================================================================
    Profile Page (Exact Pulse MIREA /settings layout)
    ========================================================================== */
+.profile-hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 18px 20px;
+  border-radius: var(--atmo-radius-modal);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-cobalt-bloom), var(--atmo-dusk-bloom);
+  border: 1px solid var(--atmo-rim);
+  box-shadow:
+    var(--atmo-specular),
+    0 12px 32px -18px rgba(13, 21, 54, 0.72);
+}
+
+body.light .profile-hero-card {
+  box-shadow:
+    var(--atmo-specular),
+    0 8px 24px -14px rgba(15, 23, 42, 0.14);
+}
+
+.profile-hero-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.profile-hero-meta {
+  min-width: 0;
+}
+
+.profile-hero-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ant-color-text);
+}
+
+.profile-hero-email {
+  font-size: 13px;
+  color: var(--ant-color-text-secondary);
+  margin-top: 2px;
+}
+
+.profile-hero-source {
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
+  margin-top: 3px;
+}
+
 .profile-avatar-square {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background-color: var(--ant-color-bg-elevated);
-  border: 1px solid var(--ant-color-border-secondary);
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background-color: var(--atmo-obsidian-elev);
+  border: 1px solid var(--atmo-cobalt-rim);
+  box-shadow: var(--atmo-specular);
   color: var(--ant-color-text);
   font-size: 18px;
   font-weight: 600;
@@ -2037,16 +2219,65 @@ body.light .student-photo-placeholder {
   color: #dc4446;
 }
 
+.digital-pass-hero {
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-cobalt-bloom), var(--atmo-dusk-bloom);
+  border: 1px solid var(--atmo-cobalt-rim);
+  border-radius: var(--atmo-radius-modal);
+  box-shadow:
+    var(--atmo-specular),
+    0 14px 36px -18px rgba(13, 21, 54, 0.78);
+}
+
+body.light .digital-pass-hero {
+  box-shadow:
+    var(--atmo-specular),
+    0 10px 26px -14px rgba(15, 23, 42, 0.14);
+}
+
+.digital-pass-info-card {
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-dusk-bloom);
+  border: 1px solid var(--atmo-rim);
+  border-radius: var(--atmo-radius-modal);
+  box-shadow: var(--atmo-specular);
+}
+
+.digital-pass-code {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
 .nfc-status-pill {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--atmo-radius-pill);
   font-size: 12px;
-  font-weight: 500;
-  background-color: rgba(73, 170, 25, 0.16);
-  border: 1px solid rgba(73, 170, 25, 0.4);
-  color: #49aa19;
+  font-weight: 600;
+  background-color: rgba(17, 60, 61, 0.42);
+  border: 1px solid var(--atmo-teal-rim);
+  color: #9dd4c9;
+}
+
+.nfc-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--atmo-lime-dot);
+  box-shadow: 0 0 8px var(--atmo-lime-dot);
+  flex-shrink: 0;
+}
+
+body.light .nfc-status-pill {
+  background-color: rgba(94, 150, 140, 0.14);
+  border-color: var(--atmo-teal-rim);
+  color: #1c5f56;
+}
+
+body.light .nfc-status-dot {
+  box-shadow: none;
 }
 
 .rustore-badge {
@@ -4546,15 +4777,35 @@ body.light .pulse-alert-error {
   width: 100%;
   text-align: left;
   cursor: pointer;
-  border-left: 3px solid #fa8c16;
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-cobalt-bloom);
+  border: 1px solid var(--atmo-cobalt-rim);
+  border-radius: var(--atmo-radius-card);
+  box-shadow:
+    var(--atmo-specular),
+    0 10px 26px -14px rgba(18, 30, 46, 0.55);
 }
 
 .deadline-day-card.is-submitted {
-  border-left-color: #52c41a;
+  background-image: var(--atmo-teal-bloom);
+  border-color: var(--atmo-teal-rim);
+  box-shadow:
+    var(--atmo-specular),
+    0 10px 26px -14px rgba(24, 68, 68, 0.55);
 }
 
 .deadline-day-card.is-overdue {
-  border-left-color: #ff4d4f;
+  background-image: var(--atmo-ember-bloom);
+  border-color: var(--atmo-ember-rim);
+  box-shadow:
+    var(--atmo-specular),
+    0 10px 26px -14px rgba(128, 54, 40, 0.55);
+}
+
+body.light .deadline-day-card {
+  box-shadow:
+    var(--atmo-specular),
+    0 6px 18px -12px rgba(15, 23, 42, 0.12);
 }
 
 .deadline-inline-hint {
@@ -4620,71 +4871,178 @@ body.light .deadline-inline-hint {
 
 .deadline-card {
   width: 100%;
+  display: flex;
+  flex-direction: column;
   text-align: left;
-  background-color: var(--ant-color-bg-container);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-left: 3px solid #fa8c16;
-  border-radius: 14px;
+  cursor: pointer;
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-cobalt-bloom);
+  border: 1px solid var(--atmo-cobalt-rim);
+  border-radius: var(--atmo-radius-card);
   padding: 14px 16px;
-  transition: border-color 0.16s ease, transform 0.15s ease;
+  box-shadow:
+    var(--atmo-specular),
+    0 10px 26px -14px rgba(18, 30, 46, 0.55);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.15s ease;
 }
 
 .deadline-card:hover {
-  border-color: var(--ant-color-primary);
+  border-color: var(--atmo-cobalt-rim-hover);
   transform: translateY(-1px);
 }
 
 .deadline-card.is-submitted {
-  border-left-color: #52c41a;
+  background-image: var(--atmo-teal-bloom);
+  border-color: var(--atmo-teal-rim);
+  box-shadow:
+    var(--atmo-specular),
+    0 8px 24px -14px rgba(17, 60, 61, 0.6);
+}
+
+.deadline-card.is-submitted:hover {
+  border-color: var(--atmo-teal-rim-hover);
 }
 
 .deadline-card.is-overdue {
-  border-left-color: #ff4d4f;
+  background-image: var(--atmo-ember-bloom);
+  border-color: var(--atmo-ember-rim);
+  border-left-color: #e05a33;
+  box-shadow:
+    var(--atmo-specular),
+    0 8px 24px -14px rgba(160, 52, 26, 0.55);
+}
+
+.deadline-card.is-overdue:hover {
+  border-color: var(--atmo-ember-rim-hover);
+}
+
+body.light .deadline-card {
+  box-shadow:
+    var(--atmo-specular),
+    0 6px 18px -12px rgba(15, 23, 42, 0.12);
 }
 
 .deadline-card-title {
   margin-top: 10px;
   font-size: 15px;
   font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+}
+
+body.light .deadline-card-title {
   color: var(--ant-color-text);
-  line-height: 1.35;
+  text-shadow: none;
 }
 
 .deadline-card-subject {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+body.light .deadline-card-subject {
   color: var(--ant-color-text-secondary);
+  text-shadow: none;
 }
 
 .deadline-card-lesson {
   margin-top: 8px;
   font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0.015em;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+body.light .deadline-card-lesson {
   color: var(--ant-color-text-tertiary);
+  text-shadow: none;
+}
+
+.deadline-card-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.deadline-card-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.deadline-card-meta .deadline-card-hint,
+.deadline-card-meta .deadline-card-sdo {
+  margin-top: 0;
+}
+
+.deadline-roadmap-btn {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 11.5px;
+  margin-left: auto;
 }
 
 .deadline-card-hint {
-  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background-color: rgba(10, 14, 20, 0.42);
+  border: 1px solid rgba(255, 214, 102, 0.34);
   font-size: 12px;
   font-weight: 500;
-  color: #faad14;
+  color: #ffd666;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
 }
 
 body.light .deadline-card-hint {
-  color: #d46b08;
+  background-color: rgba(250, 173, 20, 0.14);
+  border-color: rgba(212, 107, 8, 0.28);
+  color: #ad4e00;
 }
 
 .deadline-card-sdo {
-  margin-top: 6px;
+  margin-top: 7px;
   font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0.015em;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+body.light .deadline-card-sdo {
   color: var(--ant-color-text-tertiary);
+  text-shadow: none;
 }
 
 .deadline-date-badge {
   font-size: 12px;
   font-weight: 600;
-  color: var(--ant-color-text);
+  letter-spacing: 0.01em;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+body.light .deadline-date-badge {
+  color: var(--ant-color-text);
+  text-shadow: none;
 }
 
 .deadline-kind-pill {
@@ -4693,27 +5051,32 @@ body.light .deadline-card-hint {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   display: inline-flex;
   align-items: center;
 }
 
 .deadline-kind-pill.is-assign {
-  background-color: rgba(250, 140, 22, 0.18);
-  color: #ffa940;
+  background-color: rgba(10, 14, 20, 0.44);
+  border: 1px solid rgba(255, 186, 92, 0.42);
+  color: #ffc069;
 }
 
 .deadline-kind-pill.is-quiz {
-  background-color: rgba(114, 46, 209, 0.22);
-  color: #b37feb;
+  background-color: rgba(10, 14, 20, 0.44);
+  border: 1px solid rgba(196, 154, 255, 0.44);
+  color: #d3adf7;
 }
 
 body.light .deadline-kind-pill.is-assign {
   background-color: #fff7e6;
+  border-color: #ffd591;
   color: #d46b08;
 }
 
 body.light .deadline-kind-pill.is-quiz {
   background-color: #f9f0ff;
+  border-color: #d3adf7;
   color: #531dab;
 }
 
@@ -4723,24 +5086,46 @@ body.light .deadline-kind-pill.is-quiz {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
 .deadline-status-pill.is-upcoming {
-  background-color: rgba(22, 104, 220, 0.16);
-  color: #4d88ff;
+  background-color: rgba(10, 14, 20, 0.44);
+  border: 1px solid rgba(210, 226, 244, 0.34);
+  color: #e6f0fa;
 }
 
 .deadline-status-pill.is-submitted {
-  background-color: rgba(73, 170, 25, 0.16);
-  color: #52c41a;
+  background-color: rgba(10, 14, 20, 0.44);
+  border: 1px solid rgba(115, 224, 104, 0.45);
+  color: #95de64;
 }
 
 .deadline-status-pill.is-overdue {
-  background-color: rgba(220, 68, 70, 0.16);
-  color: #ff4d4f;
+  background-color: rgba(10, 14, 20, 0.46);
+  border: 1px solid rgba(255, 120, 117, 0.5);
+  color: #ff9c9e;
+}
+
+body.light .deadline-status-pill.is-upcoming {
+  background-color: rgba(107, 133, 158, 0.14);
+  border-color: rgba(107, 133, 158, 0.28);
+  color: #3b536b;
+}
+
+body.light .deadline-status-pill.is-submitted {
+  background-color: #f6ffed;
+  border-color: #b7eb8f;
+  color: #389e0d;
+}
+
+body.light .deadline-status-pill.is-overdue {
+  background-color: #fff2f0;
+  border-color: #ffccc7;
+  color: #cf1322;
 }
 
 .deadline-points-pill {
@@ -4749,15 +5134,16 @@ body.light .deadline-kind-pill.is-quiz {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
   max-width: 100%;
-  background-color: rgba(22, 119, 255, 0.16);
-  border: 1px solid rgba(22, 119, 255, 0.3);
-  color: #69b1ff;
+  background-color: rgba(10, 14, 20, 0.44);
+  border: 1px solid rgba(125, 188, 255, 0.46);
+  color: #91caff;
 }
 
 body.light .deadline-points-pill {
@@ -4809,6 +5195,76 @@ body.light .deadline-stale-pill {
 
 .pulse-deadline-modal {
   max-width: 520px;
+  border-radius: var(--atmo-radius-modal);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-dusk-bloom);
+  border: 1px solid var(--atmo-rim);
+  box-shadow:
+    var(--atmo-specular),
+    0 24px 64px rgba(0, 0, 0, 0.7);
+}
+
+.pulse-deadline-modal.is-submitted {
+  background-image: radial-gradient(
+    ellipse 96% 64% at 88% 0%,
+    rgba(94, 150, 140, 0.28) 0%,
+    rgba(17, 60, 61, 0.44) 38%,
+    transparent 74%
+  );
+  border-color: var(--atmo-teal-rim);
+}
+
+.pulse-deadline-modal.is-upcoming {
+  background-image: radial-gradient(
+    ellipse 96% 64% at 88% 0%,
+    rgba(48, 86, 211, 0.28) 0%,
+    rgba(13, 21, 54, 0.56) 40%,
+    transparent 76%
+  );
+  border-color: var(--atmo-cobalt-rim);
+}
+
+.pulse-deadline-modal.is-overdue {
+  background-image: radial-gradient(
+    ellipse 96% 64% at 88% 0%,
+    rgba(224, 90, 51, 0.3) 0%,
+    rgba(160, 52, 26, 0.42) 38%,
+    transparent 74%
+  );
+  border-color: var(--atmo-ember-rim);
+}
+
+body.light .pulse-deadline-modal {
+  box-shadow:
+    var(--atmo-specular),
+    0 20px 56px rgba(15, 23, 42, 0.2);
+}
+
+body.light .pulse-deadline-modal.is-submitted {
+  background-image: radial-gradient(
+    ellipse 96% 64% at 88% 0%,
+    rgba(94, 150, 140, 0.18) 0%,
+    rgba(17, 60, 61, 0.06) 40%,
+    transparent 76%
+  );
+}
+
+body.light .pulse-deadline-modal.is-upcoming {
+  background-image: radial-gradient(
+    ellipse 96% 64% at 88% 0%,
+    rgba(48, 86, 211, 0.15) 0%,
+    rgba(13, 21, 54, 0.05) 42%,
+    transparent 76%
+  );
+}
+
+body.light .pulse-deadline-modal.is-overdue {
+  background-image: radial-gradient(
+    ellipse 96% 64% at 88% 0%,
+    rgba(224, 90, 51, 0.16) 0%,
+    rgba(160, 52, 26, 0.05) 40%,
+    transparent 76%
+  );
 }
 
 .deadline-hint-banner {
@@ -4993,12 +5449,22 @@ body.light .m-calendar-liquid-trigger {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background-color: var(--ant-color-bg-layout);
+  background-color: var(--atmo-obsidian);
+  background-image:
+    radial-gradient(ellipse 90% 45% at 85% 0%, rgba(48, 86, 211, 0.18) 0%, rgba(13, 21, 54, 0.32) 45%, transparent 78%),
+    radial-gradient(ellipse 80% 40% at 15% 100%, rgba(94, 150, 140, 0.14) 0%, rgba(17, 60, 61, 0.24) 45%, transparent 78%);
   color: var(--ant-color-text);
   will-change: clip-path, opacity;
   clip-path: circle(0px at var(--liquid-x, 356px) var(--liquid-y, 28px));
   opacity: 0.96;
   transition: clip-path 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+body.light .liquid-cal-overlay {
+  background-color: #f6f8fb;
+  background-image:
+    radial-gradient(ellipse 90% 45% at 85% 0%, rgba(48, 86, 211, 0.10) 0%, transparent 72%),
+    radial-gradient(ellipse 80% 40% at 15% 100%, rgba(94, 150, 140, 0.10) 0%, transparent 72%);
 }
 
 .liquid-cal-overlay.is-open {
@@ -5027,9 +5493,9 @@ body.light .m-calendar-liquid-trigger {
   background: radial-gradient(
     circle,
     transparent 44%,
-    rgba(22, 119, 255, 0.16) 64%,
-    rgba(19, 168, 168, 0.3) 80%,
-    rgba(115, 209, 255, 0.22) 91%,
+    rgba(48, 86, 211, 0.22) 64%,
+    rgba(94, 150, 140, 0.32) 80%,
+    rgba(155, 133, 121, 0.18) 91%,
     transparent 100%
   );
   transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1), opacity 580ms ease-out;
@@ -5050,9 +5516,9 @@ body.light .liquid-cal-ripple {
   background: radial-gradient(
     circle,
     transparent 44%,
-    rgba(22, 119, 255, 0.12) 64%,
-    rgba(19, 168, 168, 0.22) 80%,
-    rgba(105, 177, 255, 0.2) 91%,
+    rgba(48, 86, 211, 0.14) 64%,
+    rgba(94, 150, 140, 0.22) 80%,
+    rgba(155, 133, 121, 0.14) 91%,
     transparent 100%
   );
 }
@@ -5089,9 +5555,17 @@ body.light .liquid-cal-ripple {
   justify-content: space-between;
   gap: 8px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
-  background-color: var(--ant-color-bg-container);
-  border-bottom: 1px solid var(--ant-color-border-secondary);
+  background-color: rgba(11, 13, 18, 0.88);
+  background-image: var(--atmo-dusk-bloom);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--atmo-rim);
+  box-shadow: var(--atmo-specular);
   flex-shrink: 0;
+}
+
+body.light .liquid-cal-topbar {
+  background-color: rgba(255, 255, 255, 0.9);
+  border-bottom-color: var(--atmo-rim);
 }
 
 .liquid-cal-topbar-left {
@@ -5106,15 +5580,15 @@ body.light .liquid-cal-ripple {
 .liquid-cal-cache-pill {
   height: 26px;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: var(--atmo-radius-pill);
   font-size: 11px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  border: 1px solid var(--ant-color-border-secondary);
-  background-color: var(--ant-color-bg-elevated);
+  border: 1px solid var(--atmo-rim);
+  background-color: var(--atmo-obsidian-elev);
   color: var(--ant-color-text-secondary);
 }
 
@@ -5122,40 +5596,45 @@ body.light .liquid-cal-ripple {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #13a8a8;
+  background-color: #5e968c;
   flex-shrink: 0;
 }
 
 .liquid-cal-cache-pill.is-live {
-  border-color: rgba(73, 170, 25, 0.42);
-  background-color: rgba(73, 170, 25, 0.14);
-  color: #52c41a;
+  border-color: var(--atmo-teal-rim);
+  background-color: rgba(17, 60, 61, 0.45);
+  color: #a6dbd0;
 }
 
 .liquid-cal-cache-pill.is-live .liquid-cal-cache-dot {
-  background-color: #52c41a;
+  background-color: var(--atmo-lime-dot);
+  box-shadow: 0 0 8px var(--atmo-lime-dot);
 }
 
 .liquid-cal-cache-pill.is-cached {
-  border-color: rgba(22, 119, 255, 0.4);
-  background-color: rgba(22, 119, 255, 0.12);
-  color: var(--ant-color-link);
+  border-color: var(--atmo-cobalt-rim);
+  background-color: rgba(13, 21, 54, 0.6);
+  color: #9bb8ff;
 }
 
 .liquid-cal-cache-pill.is-cached .liquid-cal-cache-dot {
-  background-color: var(--ant-color-link);
+  background-color: #5c85ff;
 }
 
 body.light .liquid-cal-cache-pill.is-live {
-  background-color: #f6ffed;
-  border-color: #b7eb8f;
-  color: #389e0d;
+  background-color: rgba(94, 150, 140, 0.14);
+  border-color: var(--atmo-teal-rim);
+  color: #1c5f56;
+}
+
+body.light .liquid-cal-cache-pill.is-live .liquid-cal-cache-dot {
+  box-shadow: none;
 }
 
 body.light .liquid-cal-cache-pill.is-cached {
-  background-color: #e6f4ff;
-  border-color: #91caff;
-  color: #1677ff;
+  background-color: rgba(48, 86, 211, 0.10);
+  border-color: var(--atmo-cobalt-rim);
+  color: #2448c2;
 }
 
 .liquid-cal-close-btn {
@@ -5215,10 +5694,11 @@ body.light .liquid-cal-cache-pill.is-cached {
 
 /* Month Calendar Grid Card */
 .liquid-cal-grid-card {
-  background-color: var(--ant-color-bg-container);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 16px;
+  background-color: var(--atmo-obsidian);
+  border: 1px solid var(--atmo-rim);
+  border-radius: var(--atmo-radius-card);
   padding: 12px 10px 10px;
+  box-shadow: var(--atmo-specular);
 }
 
 .liquid-cal-month-bar {
@@ -5477,93 +5957,108 @@ body.light .liquid-cal-placement-row.is-hint {
   border-radius: 10px;
 }
 
-/* Dark theme (default) subtle tinted border + soft outer glow */
+/* Dark theme (default) Atmospheric Obsidian + Diffused Edge-Bloom */
 .lesson-card.has-deadline-upcoming {
-  border-color: rgba(250, 140, 22, 0.48);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-cobalt-bloom);
+  border-color: var(--atmo-cobalt-rim);
+  border-radius: var(--atmo-radius-card);
   box-shadow:
-    0 0 0 1px rgba(250, 140, 22, 0.14),
-    0 6px 20px -6px rgba(250, 140, 22, 0.28);
+    var(--atmo-specular),
+    0 10px 28px -12px rgba(26, 42, 62, 0.5);
 }
 
 .lesson-card.has-deadline-upcoming:hover {
-  border-color: rgba(255, 169, 64, 0.72);
+  border-color: var(--atmo-cobalt-rim-hover);
   box-shadow:
-    0 0 0 1px rgba(250, 140, 22, 0.22),
-    0 8px 24px -6px rgba(250, 140, 22, 0.36);
+    var(--atmo-specular),
+    0 12px 32px -12px rgba(107, 133, 158, 0.34);
 }
 
 .lesson-card.has-deadline-overdue {
-  border-color: rgba(255, 77, 79, 0.52);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-ember-bloom);
+  border-color: var(--atmo-ember-rim);
+  border-radius: var(--atmo-radius-card);
   box-shadow:
-    0 0 0 1px rgba(255, 77, 79, 0.16),
-    0 6px 20px -6px rgba(255, 77, 79, 0.3);
+    var(--atmo-specular),
+    0 10px 28px -12px rgba(224, 90, 51, 0.42);
 }
 
 .lesson-card.has-deadline-overdue:hover {
-  border-color: rgba(255, 120, 117, 0.76);
+  border-color: var(--atmo-ember-rim-hover);
   box-shadow:
-    0 0 0 1px rgba(255, 77, 79, 0.24),
-    0 8px 24px -6px rgba(255, 77, 79, 0.38);
+    var(--atmo-specular),
+    0 12px 32px -12px rgba(224, 90, 51, 0.54);
 }
 
 .lesson-card.has-deadline-submitted {
-  border-color: rgba(82, 196, 26, 0.44);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-teal-bloom);
+  border-color: var(--atmo-teal-rim);
+  border-radius: var(--atmo-radius-card);
   box-shadow:
-    0 0 0 1px rgba(82, 196, 26, 0.12),
-    0 6px 20px -6px rgba(82, 196, 26, 0.22);
+    var(--atmo-specular),
+    0 10px 28px -12px rgba(17, 60, 61, 0.65);
 }
 
 .lesson-card.has-deadline-submitted:hover {
-  border-color: rgba(115, 209, 61, 0.68);
+  border-color: var(--atmo-teal-rim-hover);
   box-shadow:
-    0 0 0 1px rgba(82, 196, 26, 0.2),
-    0 8px 24px -6px rgba(82, 196, 26, 0.3);
+    var(--atmo-specular),
+    0 12px 32px -12px rgba(94, 150, 140, 0.42);
 }
 
-/* Light theme refined border + soft warm/red/green halo */
+/* Light theme soft light-mist edge bloom */
 body.light .lesson-card.has-deadline-upcoming {
-  border-color: rgba(250, 140, 22, 0.52);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-cobalt-bloom);
+  border-color: var(--atmo-cobalt-rim);
   box-shadow:
-    0 0 0 1px rgba(250, 140, 22, 0.12),
-    0 6px 18px -6px rgba(250, 140, 22, 0.22);
+    var(--atmo-specular),
+    0 8px 22px -12px rgba(48, 86, 211, 0.2);
 }
 
 body.light .lesson-card.has-deadline-upcoming:hover {
-  border-color: rgba(212, 107, 8, 0.65);
+  border-color: var(--atmo-cobalt-rim-hover);
   box-shadow:
-    0 0 0 1px rgba(250, 140, 22, 0.18),
-    0 8px 22px -6px rgba(250, 140, 22, 0.28);
+    var(--atmo-specular),
+    0 10px 26px -12px rgba(48, 86, 211, 0.28);
 }
 
 body.light .lesson-card.has-deadline-overdue {
-  border-color: rgba(255, 77, 79, 0.52);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-ember-bloom);
+  border-color: var(--atmo-ember-rim);
   box-shadow:
-    0 0 0 1px rgba(255, 77, 79, 0.12),
-    0 6px 18px -6px rgba(255, 77, 79, 0.22);
+    var(--atmo-specular),
+    0 8px 22px -12px rgba(224, 90, 51, 0.2);
 }
 
 body.light .lesson-card.has-deadline-overdue:hover {
-  border-color: rgba(207, 19, 34, 0.62);
+  border-color: var(--atmo-ember-rim-hover);
   box-shadow:
-    0 0 0 1px rgba(255, 77, 79, 0.18),
-    0 8px 22px -6px rgba(255, 77, 79, 0.28);
+    var(--atmo-specular),
+    0 10px 26px -12px rgba(224, 90, 51, 0.28);
 }
 
 body.light .lesson-card.has-deadline-submitted {
-  border-color: rgba(82, 196, 26, 0.46);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-teal-bloom);
+  border-color: var(--atmo-teal-rim);
   box-shadow:
-    0 0 0 1px rgba(82, 196, 26, 0.1),
-    0 6px 18px -6px rgba(82, 196, 26, 0.18);
+    var(--atmo-specular),
+    0 8px 22px -12px rgba(45, 118, 107, 0.18);
 }
 
 body.light .lesson-card.has-deadline-submitted:hover {
-  border-color: rgba(56, 158, 13, 0.62);
+  border-color: var(--atmo-teal-rim-hover);
   box-shadow:
-    0 0 0 1px rgba(82, 196, 26, 0.16),
-    0 8px 22px -6px rgba(82, 196, 26, 0.24);
+    var(--atmo-specular),
+    0 10px 26px -12px rgba(45, 118, 107, 0.26);
 }
 
-/* Inline Expandable Toggle Button */
+/* Inline Expandable Toggle Pill — Frosted Obsidian + Hairline Rim */
 .lesson-deadlines-toggle {
   margin-top: 12px;
   width: 100%;
@@ -5572,9 +6067,12 @@ body.light .lesson-card.has-deadline-submitted:hover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  padding: 8px 13px;
+  border-radius: var(--atmo-radius-pill);
+  border: 1px solid var(--atmo-rim);
+  background-color: rgba(17, 20, 28, 0.78);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--atmo-specular);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
@@ -5592,66 +6090,66 @@ body.light .lesson-card.has-deadline-submitted:hover {
 }
 
 .lesson-deadlines-toggle.is-upcoming {
-  background-color: rgba(250, 140, 22, 0.12);
-  border-color: rgba(250, 140, 22, 0.28);
-  color: #ffa940;
+  background-color: rgba(17, 24, 46, 0.78);
+  border-color: var(--atmo-cobalt-rim);
+  color: #a9c4ff;
 }
 
 .lesson-deadlines-toggle.is-upcoming:hover {
-  background-color: rgba(250, 140, 22, 0.18);
-  border-color: rgba(250, 140, 22, 0.42);
+  background-color: rgba(24, 36, 72, 0.88);
+  border-color: var(--atmo-cobalt-rim-hover);
 }
 
 .lesson-deadlines-toggle.is-overdue {
-  background-color: rgba(255, 77, 79, 0.12);
-  border-color: rgba(255, 77, 79, 0.3);
-  color: #ff7875;
+  background-color: rgba(42, 18, 14, 0.78);
+  border-color: var(--atmo-ember-rim);
+  color: #ff9c7d;
 }
 
 .lesson-deadlines-toggle.is-overdue:hover {
-  background-color: rgba(255, 77, 79, 0.18);
-  border-color: rgba(255, 77, 79, 0.44);
+  background-color: rgba(58, 24, 18, 0.88);
+  border-color: var(--atmo-ember-rim-hover);
 }
 
 .lesson-deadlines-toggle.is-submitted {
-  background-color: rgba(82, 196, 26, 0.11);
-  border-color: rgba(82, 196, 26, 0.28);
-  color: #73d13d;
+  background-color: rgba(14, 38, 39, 0.78);
+  border-color: var(--atmo-teal-rim);
+  color: #9dd4c9;
 }
 
 .lesson-deadlines-toggle.is-submitted:hover {
-  background-color: rgba(82, 196, 26, 0.17);
-  border-color: rgba(82, 196, 26, 0.42);
+  background-color: rgba(18, 52, 53, 0.88);
+  border-color: var(--atmo-teal-rim-hover);
 }
 
 body.light .lesson-deadlines-toggle.is-upcoming {
-  background-color: #fff7e6;
-  border-color: #ffd591;
-  color: #d46b08;
+  background-color: rgba(238, 243, 255, 0.88);
+  border-color: var(--atmo-cobalt-rim);
+  color: #2448c2;
 }
 
 body.light .lesson-deadlines-toggle.is-upcoming:hover {
-  background-color: #ffe7ba;
+  background-color: rgba(224, 234, 255, 0.96);
 }
 
 body.light .lesson-deadlines-toggle.is-overdue {
-  background-color: #fff1f0;
-  border-color: #ffa39e;
-  color: #cf1322;
+  background-color: rgba(255, 241, 237, 0.9);
+  border-color: var(--atmo-ember-rim);
+  color: #b83d1b;
 }
 
 body.light .lesson-deadlines-toggle.is-overdue:hover {
-  background-color: #ffccc7;
+  background-color: rgba(255, 228, 220, 0.96);
 }
 
 body.light .lesson-deadlines-toggle.is-submitted {
-  background-color: #f6ffed;
-  border-color: #b7eb8f;
-  color: #389e0d;
+  background-color: rgba(236, 247, 245, 0.9);
+  border-color: var(--atmo-teal-rim);
+  color: #1c5f56;
 }
 
 body.light .lesson-deadlines-toggle.is-submitted:hover {
-  background-color: #d9f7be;
+  background-color: rgba(218, 239, 235, 0.96);
 }
 
 .lesson-deadlines-toggle-left {
@@ -5675,15 +6173,15 @@ body.light .lesson-deadlines-toggle.is-submitted:hover {
 }
 
 .lesson-deadlines-dot.is-upcoming {
-  background-color: #fa8c16;
+  background-color: #5c85ff;
 }
 
 .lesson-deadlines-dot.is-overdue {
-  background-color: #ff4d4f;
+  background-color: #e05a33;
 }
 
 .lesson-deadlines-dot.is-submitted {
-  background-color: #52c41a;
+  background-color: #5e968c;
 }
 
 .lesson-deadlines-chevron {
@@ -5864,11 +6362,13 @@ body.light .lesson-deadline-item-hint {
   gap: 6px;
   flex-shrink: 0;
   height: 34px;
-  padding: 0 11px;
-  border-radius: 10px;
-  border: 1px solid rgba(22, 104, 220, 0.36);
-  background-color: rgba(22, 104, 220, 0.12);
-  color: #69b1ff;
+  padding: 0 13px;
+  border-radius: var(--atmo-radius-pill);
+  border: 1px solid var(--atmo-rim);
+  background-color: rgba(17, 20, 28, 0.82);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--atmo-specular);
+  color: #b4c8ff;
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
@@ -5881,9 +6381,9 @@ body.light .lesson-deadline-item-hint {
 }
 
 .lesson-roadmap-btn:hover {
-  background-color: rgba(22, 104, 220, 0.22);
-  border-color: rgba(60, 137, 232, 0.65);
-  color: #91caff;
+  background-color: rgba(24, 34, 66, 0.9);
+  border-color: var(--atmo-cobalt-rim-hover);
+  color: #d6e4ff;
 }
 
 .lesson-roadmap-btn:focus-visible {
@@ -5892,15 +6392,15 @@ body.light .lesson-deadline-item-hint {
 }
 
 body.light .lesson-roadmap-btn {
-  background-color: #e6f4ff;
-  border-color: #91caff;
-  color: #1677ff;
+  background-color: rgba(248, 250, 252, 0.92);
+  border-color: var(--atmo-cobalt-rim);
+  color: #2448c2;
 }
 
 body.light .lesson-roadmap-btn:hover {
-  background-color: #bae0ff;
-  border-color: #69b1ff;
-  color: #0958d9;
+  background-color: rgba(235, 242, 255, 0.98);
+  border-color: var(--atmo-cobalt-rim-hover);
+  color: #1836a0;
 }
 
 .lesson-roadmap-label-mobile {
@@ -6022,24 +6522,32 @@ body.light {
 .roadmap-modal {
   width: min(940px, 94vw);
   height: min(84vh, 820px);
-  background-color: var(--ant-color-bg-container);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 18px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  background-color: var(--atmo-obsidian);
+  border: 1px solid var(--atmo-rim);
+  border-radius: var(--atmo-radius-modal);
+  box-shadow:
+    var(--atmo-specular),
+    0 28px 72px rgba(0, 0, 0, 0.74);
+  backdrop-filter: blur(16px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
 body.light .roadmap-modal {
-  box-shadow: 0 20px 56px rgba(15, 23, 42, 0.22);
+  background-color: var(--atmo-obsidian);
+  border-color: var(--atmo-rim);
+  box-shadow:
+    var(--atmo-specular),
+    0 20px 56px rgba(15, 23, 42, 0.2);
 }
 
 .roadmap-desktop-header {
   flex-shrink: 0;
   padding: 18px 22px 14px;
-  border-bottom: 1px solid var(--ant-color-border-secondary);
-  background-color: var(--ant-color-bg-container);
+  border-bottom: 1px solid var(--atmo-rim);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-dusk-bloom);
 }
 
 .roadmap-desktop-header-top {
@@ -6136,18 +6644,63 @@ body.light .roadmap-metric-chip.is-points {
 }
 
 .roadmap-progress-track {
+  position: relative;
   width: 100%;
-  height: 7px;
-  border-radius: 999px;
-  background-color: var(--ant-tag-default-bg);
+  height: 8px;
+  display: flex;
+  align-items: center;
+}
+
+.roadmap-progress-rail {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--atmo-radius-pill);
+  background-color: rgba(255, 255, 255, 0.08);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.16) 0 2px,
+    transparent 2px 10px
+  );
   overflow: hidden;
+}
+
+body.light .roadmap-progress-rail {
+  background-color: rgba(15, 23, 42, 0.08);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.14) 0 2px,
+    transparent 2px 10px
+  );
 }
 
 .roadmap-progress-fill {
   height: 100%;
-  border-radius: 999px;
-  background-color: #49aa19;
+  border-radius: var(--atmo-radius-pill);
+  background: linear-gradient(90deg, #113c3d 0%, #5e968c 100%);
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.light .roadmap-progress-fill {
+  background: linear-gradient(90deg, #1f6b62 0%, #5e968c 100%);
+}
+
+.roadmap-progress-dot {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: var(--atmo-lime-dot);
+  border: 1.5px solid var(--atmo-obsidian);
+  box-shadow: 0 0 10px rgba(212, 230, 101, 0.75);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.light .roadmap-progress-dot {
+  box-shadow: 0 0 0 2px rgba(101, 163, 13, 0.22);
 }
 
 /* Desktop 2-Column Split */
@@ -6173,16 +6726,18 @@ body.light .roadmap-metric-chip.is-points {
   min-width: 0;
   overflow-y: auto;
   padding: 20px;
-  background-color: var(--ant-color-bg-container);
+  background-color: var(--atmo-obsidian);
 }
 
 .roadmap-inspector-card {
   position: sticky;
   top: 0;
-  background-color: var(--roadmap-card-bg);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 14px;
+  background-color: var(--atmo-obsidian-elev);
+  background-image: var(--atmo-dusk-bloom);
+  border: 1px solid var(--atmo-rim);
+  border-radius: var(--atmo-radius-card);
   padding: 18px;
+  box-shadow: var(--atmo-specular);
 }
 
 .roadmap-inspector-placeholder {
@@ -6233,9 +6788,13 @@ body.light .roadmap-metric-chip.is-points {
 }
 
 .roadmap-connector.is-done {
-  stroke: #49aa19;
+  stroke: #5e968c;
   stroke-width: 3.5;
   stroke-linecap: round;
+}
+
+body.light .roadmap-connector.is-done {
+  stroke: #2c7a70;
 }
 
 /* Normal-flow Roadmap Row, Stage Divider & Node Wrapper */
@@ -6299,19 +6858,24 @@ body.light .roadmap-metric-chip.is-points {
   justify-content: center;
   margin-bottom: 12px;
   padding: 3px 10px;
-  border-radius: 999px;
-  background-color: #1668dc;
+  border-radius: var(--atmo-radius-pill);
+  background-color: #2142a8;
+  border: 1px solid rgba(126, 162, 255, 0.45);
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(22, 104, 220, 0.35);
+  box-shadow:
+    var(--atmo-specular),
+    0 6px 16px rgba(48, 86, 211, 0.42);
   pointer-events: none;
 }
 
 body.light .roadmap-floating-badge {
-  box-shadow: 0 4px 12px rgba(22, 104, 220, 0.24);
+  background-color: #3056d3;
+  border-color: rgba(48, 86, 211, 0.4);
+  box-shadow: 0 4px 12px rgba(48, 86, 211, 0.24);
 }
 
 .roadmap-node-btn {
@@ -6368,51 +6932,58 @@ body.light .roadmap-floating-badge {
   box-shadow: inset 0 0 0 4px var(--roadmap-panel-bg);
 }
 
-/* Submitted node */
+/* Submitted node — Deep Pine / Seafoam Teal */
 .roadmap-node-btn.is-submitted .roadmap-node-circle {
-  background-color: #237804;
-  border-color: #49aa19;
-  color: #ffffff;
+  background-color: #113c3d;
+  border-color: #5e968c;
+  color: #e6f7f4;
+  box-shadow: 0 6px 18px -4px rgba(94, 150, 140, 0.35);
 }
 
 .roadmap-node-btn.is-milestone.is-submitted .roadmap-node-circle {
   box-shadow:
-    inset 0 0 0 4px rgba(15, 42, 8, 0.55),
-    0 6px 18px rgba(73, 170, 25, 0.28);
+    inset 0 0 0 4px rgba(11, 30, 31, 0.65),
+    0 8px 22px rgba(94, 150, 140, 0.34);
 }
 
 body.light .roadmap-node-btn.is-submitted .roadmap-node-circle {
-  background-color: #389e0d;
-  border-color: #52c41a;
+  background-color: #24685f;
+  border-color: #5e968c;
   color: #ffffff;
+  box-shadow: 0 4px 14px -4px rgba(36, 104, 95, 0.28);
 }
 
-/* Overdue node */
+/* Overdue node — Ember Terracotta */
 .roadmap-node-btn.is-overdue .roadmap-node-circle {
-  border-color: #dc4446;
-  background-color: rgba(220, 68, 70, 0.16);
-  color: #ff7875;
+  border-color: #e05a33;
+  background-color: rgba(160, 52, 26, 0.26);
+  color: #ff9c7d;
+  box-shadow: 0 6px 18px -4px rgba(224, 90, 51, 0.32);
 }
 
 body.light .roadmap-node-btn.is-overdue .roadmap-node-circle {
-  background-color: #fff1f0;
-  border-color: #dc4446;
-  color: #cf1322;
+  background-color: #fff2ee;
+  border-color: #d64e28;
+  color: #b83d1b;
 }
 
-/* Current Next node */
+/* Current Next node — Midnight Cobalt with velvety diffused halo */
 .roadmap-node-btn.is-current-next .roadmap-node-circle {
-  background-color: #1668dc;
-  border-color: #69b1ff;
+  background-color: #2345b5;
+  border-color: #7ea2ff;
   color: #ffffff;
-  box-shadow: 0 6px 20px rgba(22, 104, 220, 0.42);
+  box-shadow:
+    0 0 0 6px rgba(48, 86, 211, 0.16),
+    0 8px 24px rgba(48, 86, 211, 0.48);
 }
 
 .roadmap-node-btn.is-current-next.is-overdue .roadmap-node-circle {
-  background-color: #dc4446;
-  border-color: #ff7875;
+  background-color: #c24622;
+  border-color: #ff9c7d;
   color: #ffffff;
-  box-shadow: 0 6px 20px rgba(220, 68, 70, 0.42);
+  box-shadow:
+    0 0 0 6px rgba(224, 90, 51, 0.18),
+    0 8px 24px rgba(224, 90, 51, 0.46);
 }
 
 /* Selected node outer ring */
@@ -6444,7 +7015,7 @@ body.light .roadmap-node-btn.is-overdue .roadmap-node-circle {
   left: 50%;
   border-radius: 50%;
   pointer-events: none;
-  border: 2px solid #1668dc;
+  border: 2px solid #4c74e6;
   animation: roadmapPulseHalo 2.2s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
 }
 
@@ -6461,7 +7032,7 @@ body.light .roadmap-node-btn.is-overdue .roadmap-node-circle {
 }
 
 .roadmap-node-btn.is-overdue .roadmap-pulse-ring {
-  border-color: #dc4446;
+  border-color: #e05a33;
 }
 
 .roadmap-node-icon {
@@ -6488,12 +7059,17 @@ body.light .roadmap-node-btn.is-overdue .roadmap-node-circle {
 }
 
 .roadmap-status-corner.is-submitted {
-  background-color: #49aa19;
+  background-color: #5e968c;
+  color: #0b0d12;
+}
+
+body.light .roadmap-status-corner.is-submitted {
+  background-color: #2c7a70;
   color: #ffffff;
 }
 
 .roadmap-status-corner.is-overdue {
-  background-color: #dc4446;
+  background-color: #e05a33;
   color: #ffffff;
 }
 
@@ -6730,8 +7306,9 @@ body.light .roadmap-inspector-rows {
 .roadmap-mobile-header {
   flex-shrink: 0;
   padding: max(12px, env(safe-area-inset-top, 12px)) 14px 12px;
-  background-color: var(--ant-color-bg-container);
-  border-bottom: 1px solid var(--ant-color-border-secondary);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-dusk-bloom);
+  border-bottom: 1px solid var(--atmo-rim);
 }
 
 .roadmap-mobile-header-top {
@@ -6783,10 +7360,13 @@ body.light .roadmap-inspector-rows {
   width: 100%;
   max-width: 100vw;
   max-height: 80dvh;
-  background-color: var(--ant-color-bg-container);
-  border-top: 1px solid var(--ant-color-border-secondary);
-  border-radius: 18px 18px 0 0;
-  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.5);
+  background-color: var(--atmo-obsidian);
+  background-image: var(--atmo-dusk-bloom);
+  border-top: 1px solid var(--atmo-rim);
+  border-radius: var(--atmo-radius-modal) var(--atmo-radius-modal) 0 0;
+  box-shadow:
+    var(--atmo-specular),
+    0 -14px 40px rgba(0, 0, 0, 0.58);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -6845,7 +7425,11 @@ body.light .roadmap-inspector-rows {
   .roadmap-pulse-ring,
   .roadmap-sheet,
   .roadmap-progress-fill,
-  .roadmap-node-circle {
+  .roadmap-progress-dot,
+  .roadmap-node-circle,
+  .discipline-card,
+  .deadline-card,
+  .lesson-card {
     animation: none;
     transition: none;
   }
