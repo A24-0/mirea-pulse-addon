@@ -1,3 +1,5 @@
+import { useEventCalendar } from '../events/calendar';
+import { EventStrip } from '../events/Strip';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarOutlined,
@@ -51,6 +53,7 @@ interface VisitingLogsViewProps {
   isMobile?: boolean;
   selectedDate: string;
   onSelectDate: (dateIso: string) => void;
+  go: (path: string) => void;
   onOpenLesson: (lessonId: string) => void;
   onOpenScanner: () => void;
   onOpenRoadmap?: (subject: string) => void;
@@ -189,6 +192,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
   isMobile = false,
   selectedDate,
   onSelectDate,
+  go,
   onOpenLesson,
   onOpenScanner,
   onOpenRoadmap,
@@ -226,6 +230,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
   const [viewMonth, setViewMonth] = useState((initialParts[1] || 12) - 1);
   const [liquidCalendarOpen, setLiquidCalendarOpen] = useState(false);
   const [liquidOrigin, setLiquidOrigin] = useState<LiquidOrigin>({ x: 356, y: 28 });
+  const events = useEventCalendar(go);
   const [selectedDeadline, setSelectedDeadline] = useState<AlignedDeadline | null>(null);
 
   const openLiquidCalendarFromElement = (el: HTMLElement | null) => {
@@ -703,6 +708,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
 
     return (
       <span className="calendar-dots">
+        {events.marker(dateIso)}
         {lessons.slice(0, 5).map((l) => (
           <span
             key={l.id}
@@ -860,6 +866,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             </div>
           </div>
 
+          <EventStrip go={go} />
           <div
             className="m-lessons-feed"
             onTouchStart={(e) => {
@@ -875,7 +882,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
               }
             }}
           >
-            <div className="schedule-list">{renderDayFeed()}</div>
+            <div className="schedule-list">{events.deadlines(selectedDate)}{renderDayFeed()}</div>
             {renderDeadlinesBlock()}
           </div>
         </div>
@@ -963,6 +970,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
           </div>
         </div>
 
+        <EventStrip go={go} />
         <div className="visiting-grid">
           {/* Left column: Calendar */}
           <div className="calendar-panel">
@@ -1084,7 +1092,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
           </div>
 
           {/* Right column: Day Deadlines + Day Schedule */}
-          <div className="schedule-list">{renderDayFeed()}</div>
+          <div className="schedule-list">{events.deadlines(selectedDate)}{renderDayFeed()}</div>
         </div>
 
         {/* Smart Deadlines Block with Today / 7d / 30d + SDO Sync */}

@@ -289,6 +289,9 @@ func (c *Client) Submit2FACode(ctx context.Context, challengeID, code string) (d
 		form.Set(k, v)
 	}
 	switch ch.kind {
+	case "max_otp":
+		form.Set("code", trimmedCode)
+		form.Set("login", "true")
 	case "email_code":
 		// MIREA Keycloak JS submit handler appends login=true; emailCode alone reloads the form.
 		form.Set("login", "true")
@@ -375,9 +378,13 @@ func (c *Client) finishKeycloakFlow(ctx context.Context, httpClient *http.Client
 			}
 			twoFA.ChallengeID = c.savePendingChallenge(httpClient, twoFA.ActionURL, ref, twoFA.Kind, hiddenFields)
 		}
+		message := twoFA.Message
+		if upstreamError := extractKeycloakError(respBody); upstreamError != "" {
+			message = upstreamError
+		}
 		return domain.MireaAuthOutcome{}, &domain.AuthError{
 			Code:      "ERR_2FA_REQUIRED",
-			Message:   twoFA.Message,
+			Message:   message,
 			Cause:     domain.Err2FARequired,
 			Challenge: twoFA,
 		}

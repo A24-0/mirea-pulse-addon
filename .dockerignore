@@ -1,0 +1,15 @@
+*
+!backend/
+!backend/app/
+!backend/requirements.txt
+!backend/migrations/
+!backend/alembic.ini
+!backend/demo.json
+!frontend/
+!frontend/dist/
+backend/.venv/
+backend/.env
+backend/.local/
+**/__pycache__/
+**/.ruff_cache/
+**/.pytest_cache/

@@ -13,3 +13,4 @@ backend/pulse-server
 backend/server
 test-results/
 playwright-report/
+.runtime/

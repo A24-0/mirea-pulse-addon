@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EventUser } from './events/account';
+import { EventRole } from './events/Roles';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppstoreOutlined,
   BookOutlined,
@@ -96,6 +98,8 @@ function findLessonById(
   }
   return null;
 }
+
+const Events = lazy(() => import('./events/Events'));
 
 function normalizeInitialLocation(): string {
   const { pathname, search } = window.location;
@@ -727,12 +731,13 @@ export function App() {
   const activeQuickService = getQuickServiceById(quickServiceId);
   const unreadNotificationsCount = notifications.filter((n) => n.unread).length;
 
+  const eventPage = pathname === '/events' || pathname.startsWith('/events/');
   const isScannerRoute = pathname.startsWith('/scanner');
   const activeTab: NavTab | null = isScannerRoute
     ? null
     : pathname.startsWith(activeQuickService.path)
       ? 'quick'
-      : pathname.startsWith('/services')
+      : eventPage || pathname.startsWith('/services')
         ? 'services'
         : pathname.startsWith('/settings')
           ? 'settings'
@@ -798,6 +803,12 @@ export function App() {
     );
   } else if (pathname.startsWith('/lessons')) {
     breadcrumbs.push({ label: 'Журнал студента' });
+  } else if (eventPage) {
+    breadcrumbs.push({ label: 'Сервисы', path: '/services' });
+    breadcrumbs.push({ label: 'Мероприятия', path: pathname === '/events' ? undefined : '/events' });
+    if (pathname !== '/events') {
+      breadcrumbs.push({ label: pathname === '/events/staff' ? 'Учебный отдел' : 'Карточка' });
+    }
   } else if (pathname === '/services/merged-disciplines') {
     breadcrumbs.push({ label: 'Сервисы', path: '/services' }, { label: 'Дисциплины' });
   } else if (pathname === '/services/my-schedule') {
@@ -828,6 +839,13 @@ export function App() {
   };
 
   const renderContent = () => {
+    if (eventPage) {
+      return (
+        <Suspense fallback={<div role="status">Загрузка мероприятий…</div>}>
+          <Events path={pathname} go={navigate} key={pathname} />
+        </Suspense>
+      );
+    }
     if (pathname.startsWith('/scanner')) {
       return <ScannerView isMobile={isMobile} />;
     }
@@ -864,6 +882,7 @@ export function App() {
     if (pathname.startsWith('/lessons')) {
       return (
         <VisitingLogsView
+          go={navigate}
           isMobile={isMobile}
           selectedDate={selectedDate}
           onSelectDate={(d) => navigate(`/lessons/visiting-logs?date=${d}`)}
@@ -1015,6 +1034,8 @@ export function App() {
       );
     }
     return (
+      <>
+      <EventRole go={navigate} />
       <ProfileView
         isMobile={isMobile}
         user={authUser}
@@ -1045,6 +1066,7 @@ export function App() {
         onOpenDigitalPass={() => navigate('/settings/digital-pass')}
         onResetDemo={handleResetDemo}
       />
+      </>
     );
   };
 
@@ -1195,7 +1217,7 @@ export function App() {
           </nav>
         )}
 
-        <main className={`m-main ${isMapPage ? 'is-map-page' : ''}`}>{renderContent()}</main>
+        <main className={`m-main ${isMapPage ? 'is-map-page' : ''}`}><EventUser.Provider key={authUser?.id ?? 'guest'} value={authUser}>{renderContent()}</EventUser.Provider></main>
 
         <LiquidTabBar
           activeTab={isScannerRoute ? 'scanner' : activeTab}
@@ -1392,7 +1414,7 @@ export function App() {
             ))}
           </nav>
 
-          {renderContent()}
+          <EventUser.Provider key={authUser?.id ?? 'guest'} value={authUser}>{renderContent()}</EventUser.Provider>
         </div>
       </main>
 

@@ -339,7 +339,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {tab === 'mirea' && challenge?.challengeId && (
           <form onSubmit={handle2FASubmit} className="auth-form">
             <label className="auth-field-label">
-              <span>Код подтверждения из письма или приложения</span>
+              <span>{challenge.kind === 'max_otp' ? 'Код из MAX' : challenge.kind === 'email_code' ? 'Код из электронной почты' : 'Код подтверждения из приложения'}</span>
               <input
                 type="text"
                 inputMode="numeric"

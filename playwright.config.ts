@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
+const integrated = process.env.PULSE_E2E_URL;
 const BACKEND_PORT = 18080;
 const FRONTEND_PORT = 15173;
 
@@ -14,7 +15,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   use: {
-    baseURL: `http://127.0.0.1:${FRONTEND_PORT}`,
+    baseURL: integrated || `http://127.0.0.1:${FRONTEND_PORT}`,
     channel: 'chrome',
     headless: true,
     trace: 'retain-on-failure',
@@ -35,7 +36,7 @@ export default defineConfig({
       },
     },
   ],
-  webServer: [
+  webServer: integrated ? undefined : [
     {
       command: `PORT=${BACKEND_PORT} DB_PATH=/tmp/new_pulse_e2e.db CORS_ORIGIN=http://127.0.0.1:${FRONTEND_PORT} go run ./cmd/server`,
       cwd: './backend',

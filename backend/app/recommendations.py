@@ -1,0 +1,148 @@
+import json
+import os
+from functools import lru_cache
+
+import httpx
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import text
+
+from .db import connection
+from .events import columns
+from .roles import student
+
+router = APIRouter()
+base = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
+timeout = float(os.getenv("MODEL_TIMEOUT", "3"))
+model_errors = (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError)
+
+
+def ask(path, **body):
+    response = httpx.post(f"{base}/api/{path}", json=body, timeout=timeout)
+    response.raise_for_status()
+    return response.json()
+
+
+@lru_cache(maxsize=64)
+def vector(content):
+    result = ask("embed", model="bge-m3", input=content)["embeddings"][0]
+    if len(result) != 1024:
+        raise ValueError("Неверная размерность")
+    return json.dumps(result, allow_nan=False)
+
+
+@lru_cache(maxsize=64)
+def select_evidence(profile, choices):
+    if not choices:
+        return []
+    prompt = f"Выбери по одному номеру подходящего основания для каждого мероприятия. Верни массив индексов с нуля. Профиль: {profile}. Варианты: {json.dumps(choices, ensure_ascii=False)}"
+    response = ask(
+        "generate",
+        model="qwen2.5:3b",
+        prompt=prompt,
+        stream=False,
+        format={
+            "type": "array",
+            "items": {"type": "integer"},
+            "minItems": len(choices),
+            "maxItems": len(choices),
+        },
+        options={"temperature": 0, "num_predict": 24},
+    )
+    result = json.loads(response["response"])
+    if (
+        not isinstance(result, list)
+        or len(result) != len(choices)
+        or any(
+            type(i) is not int or not 0 <= i < len(options) for i, options in zip(result, choices)
+        )
+    ):
+        raise ValueError("Неизвестный вариант")
+    return result
+
+
+def evidence(row, subjects, interests):
+    topic = " ".join([row["title"], row["description"], *row["subjects"]]).casefold()
+    matches = [s for s in row["subjects"] if s.casefold() in subjects]
+    options = []
+    for interest in interests:
+        if interest.casefold() in topic:
+            options.append(f"В описании или дисциплинах есть выбранная тема «{interest}».")
+    options.extend(f"Мероприятие связано с вашей дисциплиной «{s}»." for s in matches)
+    return tuple(options)
+
+
+@router.get("/me/recommendations")
+def recommend(
+    direction: str = Query(min_length=2, max_length=150),
+    subjects: list[str] = Query(default=[]),
+    interests: list[str] = Query(default=[]),
+    user=Depends(student),
+    db=Depends(connection),
+):
+    profile = ", ".join([direction, *interests, *subjects])
+    names = {s.casefold() for s in subjects}
+    rows = (
+        db.execute(text(f"SELECT {columns} FROM events WHERE ends_at>now() ORDER BY ends_at,id"))
+        .mappings()
+        .all()
+    )
+    if not rows:
+        return []
+    scores = {}
+    mode = "subjects"
+    try:
+        missing = (
+            db.execute(
+                text(
+                    "SELECT id,title,description,subjects FROM events WHERE embedding IS NULL AND ends_at>now()"
+                )
+            )
+            .mappings()
+            .all()
+        )
+        for row in missing:
+            content = " ".join([row["title"], row["description"], *row["subjects"]])
+            db.execute(
+                text(
+                    "UPDATE events SET embedding=CAST(:v AS vector) WHERE id=:id AND description=:description AND embedding IS NULL"
+                ),
+                dict(v=vector(content), id=row["id"], description=row["description"]),
+            )
+        scores = dict(
+            db.execute(
+                text(
+                    "SELECT id,1-(embedding <=> CAST(:v AS vector)) FROM events WHERE ends_at>now() AND embedding IS NOT NULL"
+                ),
+                dict(v=vector(profile)),
+            ).all()
+        )
+        mode = "vector"
+    except model_errors:
+        pass
+    ranked = []
+    for row in rows:
+        options = evidence(row, names, interests)
+        score = scores.get(row["id"], 0)
+        if not options and score < 0.5:
+            continue
+        rank = (
+            score
+            + int(bool(options))
+            + 2
+            * int(
+                any(i.casefold() in options[0].casefold() for i in interests) if options else False
+            )
+        )
+        ranked.append((rank, row, options or ("Тематическое совпадение с направлением поиска.",)))
+    best = sorted(ranked, key=lambda r: -r[0])[:3]
+    indices = [0] * len(best)
+    if mode == "vector" and best:
+        try:
+            indices = select_evidence(profile, tuple(r[2] for r in best))
+            mode = "rag"
+        except model_errors:
+            pass
+    return [
+        {**row, "score": scores.get(row["id"]), "mode": mode, "reason": options[index]}
+        for (_, row, options), index in zip(best, indices)
+    ]
