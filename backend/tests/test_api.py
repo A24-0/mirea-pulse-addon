@@ -21,3 +21,20 @@ def test_join(client, catalog):
     url = "/api/staff/notifications"
     assert client.get(url, headers=student).status_code == 403
     assert len(client.get(url, headers=staff).json()) == 1
+
+
+def test_reschedule(client, catalog):
+    from sqlalchemy import text
+
+    def calendar():
+        return client.get("/api/me/milestones", headers=student).json()
+
+    assert calendar() == []
+    client.post(join, headers=student)
+    (before,) = calendar()
+    catalog.execute(text("UPDATE stages SET due_at=due_at+interval '1 day'"))
+    (after,) = calendar()
+    assert after["dueAt"] != before["dueAt"]
+    assert after == {**before, "dueAt": after["dueAt"]}
+    catalog.execute(text("UPDATE stages SET due_at=NULL"))
+    assert calendar() == []

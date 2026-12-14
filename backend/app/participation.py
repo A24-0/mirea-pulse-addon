@@ -41,3 +41,20 @@ def notifications(user=Depends(staff), db=Depends(connection)):
         .mappings()
         .all()
     )
+
+
+@router.get("/me/milestones")
+def milestones(user=Depends(student), db=Depends(connection)):
+    return (
+        db.execute(
+            text("""
+        SELECT s.event_id AS "eventId", s.id AS "stageId", s.title, s.due_at AS "dueAt",
+               e.title AS "eventTitle", '/events/' || e.id AS "eventUrl"
+        FROM stages s JOIN participation p USING(event_id) JOIN events e ON e.id=s.event_id
+        WHERE p.student=:user AND s.due_at IS NOT NULL ORDER BY s.due_at,s.event_id,s.id
+    """),
+            {"user": user},
+        )
+        .mappings()
+        .all()
+    )
