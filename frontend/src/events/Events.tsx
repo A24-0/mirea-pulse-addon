@@ -1,3 +1,4 @@
+import { useStorageKey } from './account';
 import { EventDeadlines } from './calendar';
 import { stageDate } from './api';
 import { match, score, topics } from './interests';
@@ -33,7 +34,7 @@ import {
   feed,
   Go,
   office,
-  isStaff,
+  useStaff,
   useApi,
   usePicks,
 } from './api';
@@ -44,7 +45,7 @@ export default function Events({ path, go }: { path: string; go: Go }) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [path]);
-  if (isStaff())
+  if (useStaff())
     return (
       <section className="pulse-card ev">
         <button className="ev-link" onClick={() => go('/settings')}>
@@ -59,8 +60,7 @@ export default function Events({ path, go }: { path: string; go: Go }) {
       <section className="pulse-card ev">
         <h2>Раздел учебного отдела</h2>
         <p>
-          Проверять сертификаты может сотрудник учебного отдела. В демоверсии роль можно сменить в
-          профиле.
+          Проверять сертификаты может сотрудник учебного отдела. Выберите профиль сотрудника для проверки заявок.
         </p>
         <button className="pulse-btn" onClick={() => go('/settings')}>
           Открыть профиль
@@ -69,8 +69,6 @@ export default function Events({ path, go }: { path: string; go: Go }) {
     );
   return <StudentEvents path={path} go={go} />;
 }
-const savedKey = 'pulse.events.saved';
-const readSaved = () => (localStorage.getItem(savedKey) || '').split(',').filter(Boolean);
 const normalize = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim();
 const registrationClosed = (id: string, deadline: string, now: number) => id === 'nto-flight' || Date.parse(deadline) <= now;
 const registration = (e?: Detail) => e?.stages.find(s => s.id === 'entry' || /регистрац/i.test(s.title))?.dueAt ?? '';
@@ -97,6 +95,8 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
     sessionStorage.setItem('pulse.events.search', query);
   }, [path, filter, query]);
   const term = normalize(query);
+  const savedKey = useStorageKey('saved');
+  const readSaved = () => (localStorage.getItem(savedKey) || '').split(',').filter(Boolean);
   const [saved, setSaved] = useState(readSaved);
   const [onlySaved, setOnlySaved] = useState(false);
   const [open, setOpen] = useState(false);

@@ -9,9 +9,9 @@ export const topics: Record<string, string> = {
   design: 'Дизайн',
   code: 'Мобильная разработка',
 };
-export const savedTopics = () =>
+export const savedTopics = (storageKey: string) =>
   Object.keys(topics).filter((key) =>
-    localStorage.getItem('pulse.events.interests')?.split(',').includes(key),
+    localStorage.getItem(storageKey)?.split(',').includes(key),
   );
 export const score = (entry: Entry, chosen: string[]) => Number(chosen.includes(category(entry)));
 export function match(e: Entry, chosen: string[]) {

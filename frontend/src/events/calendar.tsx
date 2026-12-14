@@ -1,5 +1,5 @@
 import { CalendarOutlined, RightOutlined } from '@ant-design/icons';
-import { Go, useApi, isStaff, stageDate } from './api';
+import { Go, useApi, useStaff, stageDate } from './api';
 
 type Milestone = {
   eventId: string;
@@ -16,7 +16,7 @@ const clock = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 });
 export function useEventCalendar(go: Go) {
-  const { data = [], error, refresh } = useApi<Milestone[]>('/me/milestones', !isStaff());
+  const { data = [], error, refresh } = useApi<Milestone[]>('/me/milestones', !useStaff());
   const stages = (iso: string) => data.filter((s) => day.format(new Date(s.dueAt)) === iso);
   function marker(iso: string) {
     const count = stages(iso).length;

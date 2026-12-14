@@ -1,8 +1,15 @@
+import { shared } from './account';
 import { BankOutlined, UserOutlined, RightOutlined } from '@ant-design/icons';
-import { feed, office, Go, isStaff } from './api';
+import { feed, office, Go, useStaff } from './api';
 
 export function EventRole({ go }: { go: Go }) {
-  const staff = isStaff();
+  const staff = useStaff();
+  if (shared) return <section className="ev ev-role">
+    <h2>Мероприятия</h2>
+    <button className="pulse-btn" onClick={() => go(staff ? office : feed)}>
+      {staff ? 'Учебный отдел' : 'Открыть каталог'}
+    </button>
+  </section>;
   function switchTo(role: 'staff' | 'student') {
     sessionStorage.setItem('pulse.events.role', role);
     go(role === 'staff' ? office : feed);

@@ -58,3 +58,11 @@ def milestones(user=Depends(student), db=Depends(connection)):
         .mappings()
         .all()
     )
+
+
+@router.get("/me/participations")
+def participation(user=Depends(student), db=Depends(connection)):
+    return db.scalars(
+        text("SELECT event_id FROM participation WHERE student=:student ORDER BY event_id"),
+        {"student": user},
+    ).all()

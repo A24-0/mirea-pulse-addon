@@ -1,0 +1,29 @@
+name: mirea-angelina
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: pulse
+      POSTGRES_USER: pulse
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a local DB_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U pulse -d pulse"]
+      interval: 3s
+      retries: 20
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:5190:5190"
+    environment:
+      DATABASE_URL: postgresql+psycopg://pulse:${DB_PASSWORD}@db/pulse
+      PULSE_DEMO: "1"
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  data:

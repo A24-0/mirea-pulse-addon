@@ -1,3 +1,5 @@
+import { getStoredSessionToken } from '../api/client';
+import { demoStaff, shared, useStorageKey } from './account';
 import { savedTopics, topics } from './interests';
 import { useEffect, useState } from 'react';
 import { DISCIPLINES_SEED } from '../data/pulseData';
@@ -27,7 +29,7 @@ export type Certificate = {
   result: string | null;
 };
 export type Go = (path: string) => void;
-export const isStaff = () => sessionStorage.getItem('pulse.events.role') === 'staff';
+export { useStaff } from './account';
 export const feed = '/events';
 export const office = '/events/staff';
 export const stageDate = (id: string, iso: string) =>
@@ -45,7 +47,9 @@ export async function request(path: string, body?: FormData | object, method?: '
   const res = await fetch('/api' + path, {
     method: method ?? (body ? 'POST' : 'GET'),
     headers: {
-      'X-API-Key': isStaff() ? 'demo-staff' : 'demo-student',
+      ...(shared
+        ? { Authorization: 'Bearer ' + (getStoredSessionToken() ?? '') }
+        : { 'X-API-Key': demoStaff() ? 'demo-staff' : 'demo-student' }),
       ...(body && !upload ? { 'Content-Type': 'application/json' } : {}),
     },
     body: upload ? body : JSON.stringify(body),
@@ -102,7 +106,8 @@ export function useApi<T>(path: string, enabled = true) {
 }
 const requests = new Map<string, Promise<Entry[]>>();
 export function usePicks() {
-  const [chosen, setChosen] = useState(savedTopics);
+  const key = useStorageKey('interests');
+  const [chosen, setChosen] = useState(() => savedTopics(key));
   const [picks, setPicks] = useState<Entry[]>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -129,7 +134,7 @@ export function usePicks() {
     };
   }, [chosen]);
   function apply(next: string[]) {
-    localStorage.setItem('pulse.events.interests', next.join(','));
+    localStorage.setItem(key, next.join(','));
     setChosen(next);
   }
   return { picks, failed, chosen, apply };

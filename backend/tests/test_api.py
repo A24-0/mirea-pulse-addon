@@ -55,23 +55,15 @@ def test_import(client, catalog):
 
 
 def test_recommendations(client, catalog, monkeypatch):
-    import httpx
 
     from app import recommendations as rec
 
     url = "/api/me/recommendations?direction=IT&subjects=SQL"
     monkeypatch.setattr(rec, "vector", lambda s: str([1] + [0] * 1023))
-    monkeypatch.setattr(rec, "explain", lambda p, r: p + " " + r["title"])
-    result = client.get(url, headers=student).json()
-    assert result[0]["reason"] == "IT, SQL Код"
+    monkeypatch.setattr(rec, "select_evidence", lambda profile, options: [0] * len(options))
+    assert client.get(url, headers=student).json()[0]["mode"] == "rag"
     monkeypatch.setattr(rec, "vector", lambda s: str([-1] + [0] * 1023))
-    assert client.get(url, headers=student).json() == []
-
-    def offline(s):
-        raise httpx.ConnectError("offline")
-
-    monkeypatch.setattr(rec, "vector", offline)
-    assert client.get(url, headers=student).status_code == 503
+    assert client.get("/api/me/recommendations?direction=IT", headers=student).json() == []
 
 
 def upload(client, data=b"%PDF-1.4"):

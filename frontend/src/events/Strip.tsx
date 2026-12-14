@@ -1,7 +1,7 @@
 import { StaffLink } from './Roles';
 import { Badge } from './EventIcon';
 import { score } from './interests';
-import { Entry, Go, isStaff, date, ended, feed, useApi, usePicks } from './api';
+import { Entry, Go, useStaff, date, ended, feed, useApi, usePicks } from './api';
 import { ArrowRightOutlined, RightOutlined } from '@ant-design/icons';
 import './events.css';
 export function Feedback({ error, refresh }: { error: string; refresh: () => void }) {
@@ -33,7 +33,7 @@ export function ordered(list: Entry[], picks?: Entry[]) {
   ];
 }
 export function EventStrip({ go }: { go: Go }) {
-  return isStaff() ? <StaffLink go={go} /> : <StudentStrip go={go} />;
+  return useStaff() ? <StaffLink go={go} /> : <StudentStrip go={go} />;
 }
 function StudentStrip({ go }: { go: Go }) {
   const list = useApi<Entry[]>('/events?limit=100');

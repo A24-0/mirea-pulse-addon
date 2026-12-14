@@ -18,6 +18,7 @@ curl http://localhost:8000/health
 
 1. GET /api/events?subject=Программирование и GET /api/events/data-lab возвращают каталог и этапы. Пример актуален до марта 2027 года.
 2. POST /api/events/data-lab/participation дважды возвращает created сначала true, затем false. Сотрудник видит одну запись в GET /api/staff/notifications. Доставка внутренняя.
+   DELETE /api/events/data-lab/participation отменяет активное участие и убирает его сроки и уведомление.
 3. Для календаря используйте GET /api/me/milestones. Сопоставляйте данные по eventId и stageId, обновляйте dueAt, удаляйте исчезнувшие элементы при полной синхронизации. Этап без даты остаётся только в карточке. Измените дату в JSON и повторите импорт.
 4. Для проверки сертификата после регистрации переместите ends_at в прошлое и повторите импорт. POST /api/events/data-lab/certificates принимает multipart-поле file до 5 МиБ. Проверяются MIME и сигнатура PDF, PNG или JPEG. Файл хранится в PostgreSQL. Проверки подлинности документа нет.
 5. Сотрудник открывает GET /api/staff/certificates и скачивает /api/staff/certificates/{id}/file. POST /api/staff/certificates/{id}/decision принимает {"status":"approved","result":"Зачтено","points":5} либо {"status":"rejected","result":"Нужна подпись"}. Вместо явного points можно настроить PULSE_DEFAULT_POINTS. Без обоих значений баллы при одобрении остаются null. Итог доступен через GET /api/me/certificates. Повторное решение отклоняется. Записи в СДО и начисления XP нет.
@@ -30,7 +31,8 @@ curl http://localhost:8000/health
 curl -G http://localhost:8000/api/me/recommendations -H 'X-API-Key: demo-student' --data-urlencode 'direction=Информатика' --data-urlencode 'subjects=Базы данных'
 ```
 
-BGE-M3 индексирует открытые мероприятия при первом запросе. pgvector возвращает до трёх совпадений с косинусным сходством от 0,5. Qwen объясняет связь с описанием. Показывайте даты и ссылки из структурированных полей. При 503 доступен обычный каталог.
+BGE-M3 используется для семантического поиска. Qwen выбирает основания рекомендации из подготовленных вариантов. API проверяет выбор и возвращает только подтверждённые формулировки. При недоступности моделей остаётся подбор по интересам и дисциплинам. Параметр interests можно передавать несколько раз.
+
 
 ## Локальная разработка
 

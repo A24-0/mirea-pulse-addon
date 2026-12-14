@@ -1,0 +1,95 @@
+diff --git a/base/src/App.tsx b/shell/src/App.tsx
+index cde8231..6185ba1 100644
+--- a/base/src/App.tsx
++++ b/shell/src/App.tsx
+@@ -1 +1,3 @@
+-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
++import { EventUser } from './events/account';
++import { EventRole } from './events/Roles';
++import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+@@ -99,0 +102,2 @@ function findLessonById(
++const Events = lazy(() => import('./events/Events'));
++
+@@ -719,0 +724 @@ export function App() {
++  const eventPage = pathname === '/events' || pathname.startsWith('/events/');
+@@ -725 +730 @@ export function App() {
+-      : pathname.startsWith('/services')
++      : eventPage || pathname.startsWith('/services')
+@@ -790,0 +796,6 @@ export function App() {
++  } else if (eventPage) {
++    breadcrumbs.push({ label: 'Сервисы', path: '/services' });
++    breadcrumbs.push({ label: 'Мероприятия', path: pathname === '/events' ? undefined : '/events' });
++    if (pathname !== '/events') {
++      breadcrumbs.push({ label: pathname === '/events/staff' ? 'Учебный отдел' : 'Карточка' });
++    }
+@@ -820,0 +832,7 @@ export function App() {
++    if (eventPage) {
++      return (
++        <Suspense fallback={<div role="status">Загрузка мероприятий…</div>}>
++          <Events path={pathname} go={navigate} key={pathname} />
++        </Suspense>
++      );
++    }
+@@ -856,0 +875 @@ export function App() {
++          go={navigate}
+@@ -1007,0 +1027,2 @@ export function App() {
++      <>
++      <EventRole go={navigate} />
+@@ -1037,0 +1059 @@ export function App() {
++      </>
+@@ -1187 +1209 @@ export function App() {
+-        <main className={`m-main ${isMapPage ? 'is-map-page' : ''}`}>{renderContent()}</main>
++        <main className={`m-main ${isMapPage ? 'is-map-page' : ''}`}><EventUser.Provider key={authUser?.id ?? 'guest'} value={authUser}>{renderContent()}</EventUser.Provider></main>
+@@ -1445 +1467 @@ export function App() {
+-          {renderContent()}
++          <EventUser.Provider key={authUser?.id ?? 'guest'} value={authUser}>{renderContent()}</EventUser.Provider>
+diff --git a/base/src/components/ServicesView.tsx b/shell/src/components/ServicesView.tsx
+index a04e392..aad61cf 100644
+--- a/base/src/components/ServicesView.tsx
++++ b/shell/src/components/ServicesView.tsx
+@@ -2,0 +3 @@ import {
++  CalendarOutlined,
+@@ -45,0 +47,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
++        <div className="service-card-wrap">
++          <button type="button" className="service-card-gradient" style={{background:'linear-gradient(180deg,#468ef5,#1554b8)',width:'100%'}} onClick={() => onNavigate('/events')}>
++            <span className="service-card-mini-icon"><CalendarOutlined /></span>
++            <span className="service-card-watermark"><CalendarOutlined /></span>
++            <h3 className="service-card-title">Мероприятия</h3>
++          </button>
++        </div>
+diff --git a/base/src/components/VisitingLogsView.tsx b/shell/src/components/VisitingLogsView.tsx
+index 619bfe7..efcca73 100644
+--- a/base/src/components/VisitingLogsView.tsx
++++ b/shell/src/components/VisitingLogsView.tsx
+@@ -0,0 +1,2 @@
++import { useEventCalendar } from '../events/calendar';
++import { EventStrip } from '../events/Strip';
+@@ -52,0 +55 @@ interface VisitingLogsViewProps {
++  go: (path: string) => void;
+@@ -190,0 +194 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
++  go,
+@@ -227,0 +232 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
++  const events = useEventCalendar(go);
+@@ -708,0 +714 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
++        {events.marker(dateIso)}
+@@ -865,0 +872 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
++          <EventStrip go={go} />
+@@ -881 +888 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
+-            <div className="schedule-list">{renderDayFeed()}</div>
++            <div className="schedule-list">{events.deadlines(selectedDate)}{renderDayFeed()}</div>
+@@ -974,0 +982 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
++        <EventStrip go={go} />
+@@ -1096 +1104 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
+-          <div className="schedule-list">{renderDayFeed()}</div>
++          <div className="schedule-list">{events.deadlines(selectedDate)}{renderDayFeed()}</div>
+diff --git a/base/vite.config.ts b/shell/vite.config.ts
+index 56c7062..5c55b94 100644
+--- a/base/vite.config.ts
++++ b/shell/vite.config.ts
+@@ -5,0 +6 @@ export default defineConfig(({ mode }) => ({
++  define: { __PULSE_SHARED__: JSON.stringify(Boolean(loadEnv(mode, '.', 'PULSE_').PULSE_EVENTS_TARGET)) },
+@@ -7,0 +9,4 @@ export default defineConfig(({ mode }) => ({
++      '^/api/(events|me/(participations|milestones|certificates|recommendations)|staff/(notifications|certificates))(/|[?]|$)': {
++        target: loadEnv(mode, '.', 'PULSE_').PULSE_EVENTS_TARGET || 'http://127.0.0.1:5190',
++        changeOrigin: true,
++      },

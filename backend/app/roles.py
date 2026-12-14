@@ -1,10 +1,33 @@
 import os
 import secrets
 
+import httpx
+
 from fastapi import Header, HTTPException
 
 
-def identity(token, role):
+def identity(token, role, authorization=None):
+    origin = os.getenv("PULSE_AUTH_ORIGIN")
+    if origin:
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(401, "Войдите в Пульс")
+        try:
+            response = httpx.get(
+                origin + "/api/auth/me",
+                headers={"Authorization": authorization},
+                timeout=4,
+                trust_env=False,
+            )
+            if response.status_code in (401, 403):
+                raise HTTPException(401, "Войдите в Пульс")
+            response.raise_for_status()
+            user = response.json()["user"]
+            allowed = {"staff": ("officer",), "student": ("student", "starosta")}
+            if user["role"] not in allowed[role]:
+                raise HTTPException(403, "Нет доступа")
+            return user["id"]
+        except (httpx.HTTPError, KeyError, ValueError, TypeError):
+            raise HTTPException(503, "Сервис профилей недоступен")
     if os.getenv("PULSE_DEMO") == "1" and token == f"demo-{role}":
         return f"demo-{role}"
     for record in os.getenv("PULSE_USERS", "").split(","):
@@ -20,9 +43,9 @@ def identity(token, role):
     raise HTTPException(403, "Нет доступа")
 
 
-def student(x_api_key: str = Header("")):
-    return identity(x_api_key, "student")
+def student(x_api_key: str = Header(""), authorization: str = Header("")):
+    return identity(x_api_key, "student", authorization)
 
 
-def staff(x_api_key: str = Header("")):
-    return identity(x_api_key, "staff")
+def staff(x_api_key: str = Header(""), authorization: str = Header("")):
+    return identity(x_api_key, "staff", authorization)

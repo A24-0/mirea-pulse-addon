@@ -4,7 +4,12 @@ import { api, Certificate, date, request, useApi } from './api';
 import { Feedback } from './Strip';
 
 const studentName = (key: string) =>
-  key === 'demo-student' ? 'Ахмеров Д. З.' : key === 'qa' ? 'Тестовый студент' : key;
+  ({
+    'demo-student': 'Демостудент',
+    'demo-efbo-13': 'Студентов А. Б.',
+    'demo-efbo-17': 'Иванова М. С.',
+    'demo-starosta-13': 'Смирнов А. И.',
+  } as Record<string, string>)[key] ?? key;
 function notify() {
   const ch = new BroadcastChannel('pulse-participation');
   ch.postMessage('certificate');
@@ -155,7 +160,7 @@ export function Office() {
               <div key={n.id} className="ev-notice">
                 <b>{n.title}</b>
                 <div>
-                  {n.body.replace(/^(demo-student|qa) /, (_, key) => studentName(key) + ' ')}
+                  {n.body.replace(/^(demo-[a-z0-9-]+) /, (_, key) => studentName(key) + ' ')}
                 </div>
                 <small>
                   {n.dateGroup} · {n.time} МСК
