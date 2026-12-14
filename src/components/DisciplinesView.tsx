@@ -3,21 +3,34 @@ import {
   ArrowLeftOutlined,
   ControlOutlined,
   FilterOutlined,
+  NodeIndexOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
 import { DISCIPLINES_SEED } from '../data/pulseData';
+import { User } from '../types';
 
 interface DisciplinesViewProps {
   isMobile?: boolean;
+  user: User | null;
+  activeGroup: string;
   onBack?: () => void;
+  onOpenRoadmap?: (subject: string) => void;
 }
 
-export const DisciplinesView: React.FC<DisciplinesViewProps> = ({ isMobile = false, onBack }) => {
+export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
+  isMobile = false,
+  user,
+  activeGroup,
+  onBack,
+  onOpenRoadmap,
+}) => {
   const [semester, setSemester] = useState<number>(5);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [controlFilter, setControlFilter] = useState<'ALL' | 'ЗАЧ' | 'ЭКЗ'>('ALL');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const studentCode = user?.studentCode || '00Д0000';
 
   const filtered = useMemo(() => {
     return DISCIPLINES_SEED.filter((d) => {
@@ -51,7 +64,9 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({ isMobile = fal
           {/* Mobile 2-Row BRS Toolbar */}
           <div className="m-brs-toolbar">
             <div className="m-brs-record-box">
-              <span>24Т0752 (ЭФБО-13-24)</span>
+              <span>
+                {studentCode} ({activeGroup})
+              </span>
               <span className="m-green-dot" />
               <span style={{ marginLeft: 'auto', opacity: 0.55 }}>⌄</span>
             </div>
@@ -97,7 +112,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({ isMobile = fal
           <h1 className="pulse-page-title">Дисциплины</h1>
 
           <div className="pulse-header-actions" style={{ flexWrap: 'wrap' }}>
-            <span className="lesson-pair-pill">ЭФБО-13-24 (активный)</span>
+            <span className="lesson-pair-pill">{activeGroup} (активный)</span>
 
             <select
               className="pulse-select"
@@ -151,80 +166,91 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({ isMobile = fal
             const attPct = Math.min(100 - practicePct, (attScore / d.maxScore) * 100);
             const thresholdPct = Math.min(95, (d.passThreshold / d.maxScore) * 100);
             const passed = d.score >= d.passThreshold;
-            const needed = Math.max(0, Math.ceil((d.passThreshold - d.score) / (d.attendanceBonus || 2.5)));
+            const needed = Math.max(
+              0,
+              Math.ceil((d.passThreshold - d.score) / (d.attendanceBonus || 2.5))
+            );
 
             return (
-              <button
-                key={d.id}
-                type="button"
-                className="discipline-card"
-                onClick={() => setSelectedId(d.id === selectedId ? null : d.id)}
-              >
-                <div className="lesson-card-top">
-                  <div className="lesson-badges">
-                    <span
-                      className={`lesson-type-pill ${d.controlType === 'ЭКЗ' ? 'is-lk' : 'is-dop'}`}
-                    >
-                      {d.controlType}
-                    </span>
-                    <span className="lesson-pair-pill">
-                      {d.termIndex} из {d.totalTerms}
+              <div key={d.id} className="discipline-card">
+                <button
+                  type="button"
+                  className="discipline-card-body"
+                  onClick={() => setSelectedId(d.id === selectedId ? null : d.id)}
+                >
+                  <div className="lesson-card-top">
+                    <div className="lesson-badges">
+                      <span
+                        className={`lesson-type-pill ${d.controlType === 'ЭКЗ' ? 'is-lk' : 'is-dop'}`}
+                      >
+                        {d.controlType}
+                      </span>
+                      <span className="lesson-pair-pill">
+                        {d.termIndex} из {d.totalTerms}
+                      </span>
+                    </div>
+                    <span className="m-forecast-pill">{d.forecast}</span>
+                  </div>
+
+                  <h3 className="discipline-title">{d.title}</h3>
+                  <div className="lesson-divider" />
+
+                  <div className="brs-row">
+                    <span style={{ color: 'var(--ant-color-text-tertiary)' }}>БРС</span>
+                    <span style={{ fontWeight: 600, color: 'var(--ant-color-text)' }}>
+                      {d.score} из {d.maxScore}
                     </span>
                   </div>
-                  <span className="m-forecast-pill">{d.forecast}</span>
-                </div>
 
-                <h3 className="discipline-title">{d.title}</h3>
-                <div className="lesson-divider" />
+                  <div className="m-brs-segmented-track">
+                    <div className="m-brs-seg-purple" style={{ width: `${practicePct}%` }} />
+                    <div className="m-brs-seg-green" style={{ width: `${attPct}%` }} />
+                    {!passed && (
+                      <div className="m-brs-threshold-marker" style={{ left: `${thresholdPct}%` }}>
+                        <span className="m-brs-threshold-tag">Зачтено</span>
+                      </div>
+                    )}
+                  </div>
 
-                <div className="brs-row">
-                  <span style={{ color: 'var(--ant-color-text-tertiary)' }}>БРС</span>
-                  <span style={{ fontWeight: 600, color: 'var(--ant-color-text)' }}>
-                    {d.score} из {d.maxScore}
-                  </span>
-                </div>
-
-                {/* Multi-segment BRS Progress Bar (Purple Practice + Green Attendance + Threshold Marker) */}
-                <div className="m-brs-segmented-track">
-                  <div
-                    className="m-brs-seg-purple"
-                    style={{ width: `${practicePct}%` }}
-                  />
-                  <div
-                    className="m-brs-seg-green"
-                    style={{ width: `${attPct}%` }}
-                  />
-                  {!passed && (
-                    <div
-                      className="m-brs-threshold-marker"
-                      style={{ left: `${thresholdPct}%` }}
-                    >
-                      <span className="m-brs-threshold-tag">Зачтено</span>
+                  {!passed && needed > 0 ? (
+                    <div style={{ marginTop: 10, fontSize: 13 }}>
+                      <div style={{ color: 'var(--ant-color-text-tertiary)' }}>
+                        До «Зачтено» нужно
+                      </div>
+                      <div style={{ fontWeight: 600, marginTop: 2 }}>ещё {needed}</div>
                     </div>
+                  ) : (
+                    d.attendanceBonus && (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          color: 'var(--ant-color-text-tertiary)',
+                          fontSize: 12,
+                        }}
+                      >
+                        За одно посещение +{d.attendanceBonus} балла
+                      </div>
+                    )
                   )}
-                </div>
+                </button>
 
-                {!passed && needed > 0 ? (
-                  <div style={{ marginTop: 10, fontSize: 13 }}>
-                    <div style={{ color: 'var(--ant-color-text-tertiary)' }}>
-                      До «Зачтено» нужно
-                    </div>
-                    <div style={{ fontWeight: 600, marginTop: 2 }}>ещё {needed}</div>
-                  </div>
-                ) : (
-                  d.attendanceBonus && (
-                    <div
-                      style={{
-                        marginTop: 8,
-                        color: 'var(--ant-color-text-tertiary)',
-                        fontSize: 12,
+                {onOpenRoadmap && (
+                  <div className="discipline-card-actions">
+                    <button
+                      type="button"
+                      className="lesson-roadmap-btn"
+                      data-testid="lesson-roadmap-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenRoadmap(d.title);
                       }}
                     >
-                      За одно посещение +{d.attendanceBonus} балла
-                    </div>
-                  )
+                      <NodeIndexOutlined />
+                      <span>Путь сдач</span>
+                    </button>
+                  </div>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>
@@ -232,7 +258,15 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({ isMobile = fal
 
       {selected && (
         <div className="detail-subbox" style={{ marginTop: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
             <strong>{selected.title}</strong>
             <span className="lesson-pair-pill">
               Порог зачёта: {selected.passThreshold}

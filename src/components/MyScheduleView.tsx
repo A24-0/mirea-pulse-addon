@@ -1,71 +1,156 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftOutlined,
   BellOutlined,
   CalendarOutlined,
+  CheckCircleOutlined,
   CloseOutlined,
   DeleteOutlined,
-  FileAddOutlined,
-  HistoryOutlined,
+  LoadingOutlined,
   PlusOutlined,
   SearchOutlined,
   SwapOutlined,
   TableOutlined,
 } from '@ant-design/icons';
-import { SEARCHABLE_SCHEDULES } from '../data/pulseData';
-import { SavedScheduleItem } from '../types';
+import { ApiError, getSchedule, searchSchedule } from '../api/client';
+import { LessonItem, SavedSchedule, ScheduleTarget } from '../types';
+import { addDaysIso, formatRuDate, getTodayMskIso } from '../utils/dateFormat';
+import { getCanonicalScheduleTarget } from '../utils/scheduleTarget';
 
 interface MyScheduleViewProps {
   isMobile?: boolean;
   onBack?: () => void;
-  savedSchedules: SavedScheduleItem[];
-  onAddSchedule: (item: SavedScheduleItem) => void;
-  onRemoveSchedule: (id: string) => void;
+  activeGroup: string;
+  savedSchedules: SavedSchedule[];
+  savingPrefs?: boolean;
+  prefsError?: string | null;
+  onAddSchedule: (item: SavedSchedule) => Promise<void> | void;
+  onRemoveSchedule: (id: string) => Promise<void> | void;
+  onSelectActiveGroup: (groupTitle: string) => Promise<void> | void;
   onOpenNotifications: () => void;
   onOpenCompare: () => void;
+}
+
+type SearchTargetFilter = 'all' | 'group' | 'teacher' | 'auditorium';
+
+function kindLabel(kind: string): string {
+  switch (kind) {
+    case 'teacher':
+      return 'Преподаватель · РТУ МИРЭА';
+    case 'room':
+      return 'Аудитория · РТУ МИРЭА';
+    default:
+      return 'Учебная группа · РТУ МИРЭА';
+  }
+}
+
+function toSavedSchedule(target: ScheduleTarget): SavedSchedule {
+  return {
+    id: `${target.kind}:${target.targetTitle}`,
+    targetType: target.targetType,
+    targetTitle: target.targetTitle,
+    fullTitle: target.fullTitle || target.targetTitle,
+    kind: target.kind || 'group',
+    iCalLink: target.iCalLink || undefined,
+    subtitle: kindLabel(target.kind),
+  };
 }
 
 export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
   isMobile = false,
   onBack,
+  activeGroup,
   savedSchedules,
+  savingPrefs = false,
+  prefsError = null,
   onAddSchedule,
   onRemoveSchedule,
+  onSelectActiveGroup,
   onOpenNotifications,
   onOpenCompare,
 }) => {
   const [query, setQuery] = useState('');
+  const [targetFilter, setTargetFilter] = useState<SearchTargetFilter>('all');
   const [focused, setFocused] = useState(false);
-  const [expandedMode, setExpandedMode] = useState<Record<string, 'changes' | 'table' | null>>({});
+  const [searchResults, setSearchResults] = useState<ScheduleTarget[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
-  const suggestions = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const savedIds = new Set(savedSchedules.map((s) => s.id));
-    return SEARCHABLE_SCHEDULES.filter(
-      (s) =>
-        !savedIds.has(s.id) &&
-        (!q || s.title.toLowerCase().includes(q) || s.subtitle.toLowerCase().includes(q))
-    );
-  }, [query, savedSchedules]);
+  const [expandedTableId, setExpandedTableId] = useState<string | null>(null);
+  const [previewByTarget, setPreviewByTarget] = useState<
+    Record<string, { loading: boolean; error: string | null; lessons: LessonItem[]; source?: string }>
+  >({});
 
-  const canAddCustom =
-    query.trim().length >= 2 &&
-    !savedSchedules.some((s) => s.title.toLowerCase() === query.trim().toLowerCase()) &&
-    !suggestions.some((s) => s.title.toLowerCase() === query.trim().toLowerCase());
+  // Debounced live MIREA schedule search
+  useEffect(() => {
+    if (!focused && !query.trim()) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      setSearchError(null);
+      try {
+        const res = await searchSchedule(query.trim(), targetFilter, controller.signal);
+        setSearchResults(res.items || []);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setSearchError(err instanceof ApiError ? err.message : 'Ошибка поиска расписания');
+      } finally {
+        setSearching(false);
+      }
+    }, 240);
 
-  const handleAddCustom = () => {
-    const label = query.trim();
-    if (!label) return;
-    const id = `custom-${label.toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-')}`;
-    onAddSchedule({
-      id,
-      title: label,
-      kind: 'group',
-      subtitle: 'Добавленное расписание · РТУ МИРЭА',
-      recentChanges: ['Изменений за последние 7 дней нет'],
-    });
-    setQuery('');
-    setFocused(false);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, targetFilter, focused]);
+
+  const savedTitles = new Set(savedSchedules.map((s) => s.targetTitle.toLowerCase()));
+  const filteredResults = searchResults.filter(
+    (item) => !savedTitles.has(item.targetTitle.toLowerCase())
+  );
+
+  const handleToggleTablePreview = async (item: SavedSchedule) => {
+    if (expandedTableId === item.id) {
+      setExpandedTableId(null);
+      return;
+    }
+    setExpandedTableId(item.id);
+    const existing = previewByTarget[item.targetTitle];
+    if (existing && (existing.loading || existing.lessons.length > 0)) {
+      return;
+    }
+
+    setPreviewByTarget((prev) => ({
+      ...prev,
+      [item.targetTitle]: { loading: true, error: null, lessons: [] },
+    }));
+
+    const today = getTodayMskIso();
+    const to = addDaysIso(today, 7);
+    const canonicalTarget = getCanonicalScheduleTarget(item) || item.targetTitle;
+
+    try {
+      const res = await getSchedule({ target: canonicalTarget, from: today, to });
+      setPreviewByTarget((prev) => ({
+        ...prev,
+        [item.targetTitle]: {
+          loading: false,
+          error: null,
+          lessons: res.lessons || [],
+          source: res.source,
+        },
+      }));
+    } catch (err) {
+      setPreviewByTarget((prev) => ({
+        ...prev,
+        [item.targetTitle]: {
+          loading: false,
+          error: err instanceof ApiError ? err.message : 'Не удалось загрузить расписание',
+          lessons: [],
+        },
+      }));
+    }
   };
 
   return (
@@ -102,14 +187,14 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
                 onClick={onOpenCompare}
                 aria-label="Сравнение расписаний"
               >
-                <CalendarOutlined />
+                <SwapOutlined />
               </button>
             </>
           ) : (
             <>
               <button type="button" className="pulse-btn" onClick={onOpenNotifications}>
                 <BellOutlined />
-                <span>Push-уведомления</span>
+                <span>Уведомления</span>
               </button>
               <button type="button" className="pulse-btn" onClick={onOpenCompare}>
                 <SwapOutlined />
@@ -120,6 +205,37 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
         </div>
       </div>
 
+      {prefsError && (
+        <div className="pulse-alert-error" style={{ marginBottom: 12 }}>
+          {prefsError}
+        </div>
+      )}
+
+      {/* Target filter chips */}
+      <div className="pulse-filter-pills" style={{ marginBottom: 10 }}>
+        {(
+          [
+            { id: 'all', label: 'Все' },
+            { id: 'group', label: 'Группы' },
+            { id: 'teacher', label: 'Преподаватели' },
+            { id: 'auditorium', label: 'Аудитории' },
+          ] as const
+        ).map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            className={`pulse-filter-pill ${targetFilter === f.id ? 'is-active' : ''}`}
+            onClick={() => {
+              setTargetFilter(f.id);
+              setFocused(true);
+            }}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Live Search Box */}
       <div style={{ position: 'relative', marginBottom: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <SearchOutlined
@@ -128,58 +244,58 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
           <input
             type="text"
             className="pulse-input"
-            style={{ paddingLeft: 36, height: isMobile ? 38 : 32 }}
-            placeholder="Введите номер группы, аудиторию или ФИО преподавателя"
+            style={{ paddingLeft: 36, height: isMobile ? 38 : 34 }}
+            placeholder="Поиск группы, преподавателя или аудитории МИРЭА..."
             value={query}
             onFocus={() => setFocused(true)}
-            onBlur={() => setTimeout(() => setFocused(false), 160)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && canAddCustom) {
-                e.preventDefault();
-                handleAddCustom();
-              }
+            onBlur={() => setTimeout(() => setFocused(false), 180)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (!focused) setFocused(true);
             }}
-            onChange={(e) => setQuery(e.target.value)}
           />
         </div>
 
-        {focused && (suggestions.length > 0 || canAddCustom) && (
-          <div className="search-dropdown">
-            {suggestions.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="search-dropdown-item"
-                onMouseDown={() => {
-                  onAddSchedule(item);
-                  setQuery('');
-                  setFocused(false);
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 500 }}>{item.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--ant-color-text-tertiary)' }}>
-                    {item.subtitle}
+        {focused && (
+          <div className="search-dropdown" style={{ top: isMobile ? 42 : 38, maxHeight: 280, overflowY: 'auto' }}>
+            {searching ? (
+              <div className="group-picker-status">
+                <LoadingOutlined style={{ marginRight: 8 }} />
+                Поиск в расписании МИРЭА...
+              </div>
+            ) : searchError ? (
+              <div className="group-picker-status is-error">{searchError}</div>
+            ) : filteredResults.length === 0 ? (
+              <div className="group-picker-status">
+                {query.trim()
+                  ? 'Совпадений не найдено (или уже добавлены)'
+                  : 'Начните вводить номер группы или фамилию'}
+              </div>
+            ) : (
+              filteredResults.map((target) => (
+                <button
+                  key={`${target.id}-${target.targetTitle}`}
+                  type="button"
+                  className="search-dropdown-item"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onAddSchedule(toSavedSchedule(target));
+                    setQuery('');
+                    setFocused(false);
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 500 }}>{target.targetTitle}</div>
+                    <div style={{ fontSize: 12, color: 'var(--ant-color-text-tertiary)' }}>
+                      {target.fullTitle && target.fullTitle !== target.targetTitle
+                        ? `${target.fullTitle} · `
+                        : ''}
+                      {kindLabel(target.kind)}
+                    </div>
                   </div>
-                </div>
-                <PlusOutlined style={{ color: '#1668dc' }} />
-              </button>
-            ))}
-
-            {canAddCustom && (
-              <button
-                type="button"
-                className="search-dropdown-item"
-                onMouseDown={handleAddCustom}
-              >
-                <div>
-                  <div style={{ fontWeight: 500 }}>Добавить «{query.trim()}»</div>
-                  <div style={{ fontSize: 12, color: 'var(--ant-color-text-tertiary)' }}>
-                    Сохранить в список моих расписаний
-                  </div>
-                </div>
-                <PlusOutlined style={{ color: '#49aa19' }} />
-              </button>
+                  <PlusOutlined style={{ color: 'var(--ant-color-primary)' }} />
+                </button>
+              ))
             )}
           </div>
         )}
@@ -187,57 +303,63 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
 
       {savedSchedules.length === 0 ? (
         <div className="empty-day-card">
-          Нет сохранённых расписаний — воспользуйтесь поиском выше.
+          Нет сохранённых расписаний — воспользуйтесь поиском выше, чтобы закрепить группу, преподавателя или аудиторию.
         </div>
       ) : (
         <div className="schedule-list">
           {savedSchedules.map((item) => {
-            const mode = expandedMode[item.id] || null;
+            const isTableOpen = expandedTableId === item.id;
+            const isActiveGroup =
+              item.kind === 'group' &&
+              item.targetTitle.toLowerCase() === activeGroup.toLowerCase();
+            const preview = previewByTarget[item.targetTitle];
+
             return (
               <div key={item.id} className="lesson-card">
                 <div className="lesson-card-top" style={{ flexWrap: 'wrap' }}>
                   <div>
-                    <div style={{ fontSize: 16, fontWeight: 600 }}>{item.title}</div>
-                    {!isMobile && (
-                      <div
-                        style={{
-                          fontSize: 13,
-                          color: 'var(--ant-color-text-tertiary)',
-                          marginTop: 2,
-                        }}
-                      >
-                        {item.subtitle}
-                      </div>
-                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 16, fontWeight: 600 }}>{item.targetTitle}</span>
+                      {isActiveGroup && (
+                        <span className="nfc-status-pill">
+                          <CheckCircleOutlined style={{ marginRight: 4 }} />
+                          Активная группа
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        color: 'var(--ant-color-text-tertiary)',
+                        marginTop: 2,
+                      }}
+                    >
+                      {item.subtitle || kindLabel(item.kind)}
+                      {item.fullTitle && item.fullTitle !== item.targetTitle
+                        ? ` · ${item.fullTitle}`
+                        : ''}
+                    </div>
                   </div>
 
                   {isMobile ? (
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {item.kind === 'group' && !isActiveGroup && (
+                        <button
+                          type="button"
+                          className="pulse-btn pulse-btn-primary"
+                          style={{ height: 34, padding: '0 10px', fontSize: 12 }}
+                          disabled={savingPrefs}
+                          onClick={() => onSelectActiveGroup(item.targetTitle)}
+                        >
+                          Сделать активной
+                        </button>
+                      )}
                       <button
                         type="button"
-                        className={`pulse-btn pulse-btn-icon ${mode === 'changes' ? 'is-selected-btn' : ''}`}
-                        style={{ width: 36, height: 36 }}
-                        title="Изменения"
-                        onClick={() =>
-                          setExpandedMode((m) => ({
-                            ...m,
-                            [item.id]: mode === 'changes' ? null : 'changes',
-                          }))
-                        }
-                      >
-                        <FileAddOutlined />
-                      </button>
-                      <button
-                        type="button"
-                        className={`pulse-btn pulse-btn-icon ${mode === 'table' ? 'is-selected-btn' : ''}`}
-                        style={{ width: 36, height: 36 }}
-                        title="Табличный вид"
-                        onClick={() =>
-                          setExpandedMode((m) => ({
-                            ...m,
-                            [item.id]: mode === 'table' ? null : 'table',
-                          }))
-                        }
+                        className={`pulse-btn pulse-btn-icon ${isTableOpen ? 'is-selected-btn' : ''}`}
+                        style={{ width: 34, height: 34 }}
+                        title="Расписание на неделю"
+                        onClick={() => handleToggleTablePreview(item)}
                       >
                         <CalendarOutlined />
                       </button>
@@ -245,12 +367,13 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
                         type="button"
                         className="pulse-btn pulse-btn-icon"
                         style={{
-                          width: 36,
-                          height: 36,
+                          width: 34,
+                          height: 34,
                           color: '#dc4446',
                           borderColor: 'rgba(220, 68, 70, 0.45)',
                         }}
                         title="Убрать"
+                        disabled={savingPrefs}
                         onClick={() => onRemoveSchedule(item.id)}
                       >
                         <CloseOutlined />
@@ -258,35 +381,29 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
                     </div>
                   ) : (
                     <div className="pulse-header-actions" style={{ flexWrap: 'wrap' }}>
+                      {item.kind === 'group' && !isActiveGroup && (
+                        <button
+                          type="button"
+                          className="pulse-btn pulse-btn-primary"
+                          disabled={savingPrefs}
+                          onClick={() => onSelectActiveGroup(item.targetTitle)}
+                        >
+                          <CheckCircleOutlined />
+                          <span>Сделать активной группой</span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        className="pulse-btn"
-                        onClick={() =>
-                          setExpandedMode((m) => ({
-                            ...m,
-                            [item.id]: mode === 'changes' ? null : 'changes',
-                          }))
-                        }
-                      >
-                        <HistoryOutlined />
-                        <span>Изменения</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="pulse-btn"
-                        onClick={() =>
-                          setExpandedMode((m) => ({
-                            ...m,
-                            [item.id]: mode === 'table' ? null : 'table',
-                          }))
-                        }
+                        className={`pulse-btn ${isTableOpen ? 'is-selected-btn' : ''}`}
+                        onClick={() => handleToggleTablePreview(item)}
                       >
                         <TableOutlined />
-                        <span>Табличный вид</span>
+                        <span>Ближайшие пары</span>
                       </button>
                       <button
                         type="button"
                         className="pulse-btn"
+                        disabled={savingPrefs}
                         onClick={() => onRemoveSchedule(item.id)}
                       >
                         <DeleteOutlined />
@@ -296,55 +413,61 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
                   )}
                 </div>
 
-                {mode === 'changes' && (
-                  <div className="detail-subbox">
-                    {item.recentChanges.map((ch) => (
-                      <div
-                        key={ch}
-                        style={{
-                          fontSize: 13,
-                          color: 'var(--ant-color-text-secondary)',
-                          marginBottom: 4,
-                        }}
-                      >
-                        • {ch}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {mode === 'table' && (
+                {isTableOpen && (
                   <div className="detail-subbox" style={{ overflowX: 'auto' }}>
-                    <table className="pulse-table">
-                      <thead>
-                        <tr>
-                          <th>День</th>
-                          <th>Пара</th>
-                          <th>Дисциплина</th>
-                          <th>Аудитория</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td>Ср</td>
-                          <td>09:00 – 10:30</td>
-                          <td>Инструменты девопс (ПР)</td>
-                          <td>В-401-2</td>
-                        </tr>
-                        <tr>
-                          <td>Чт</td>
-                          <td>09:00 – 12:10</td>
-                          <td>Создание программного обеспечения (ПР)</td>
-                          <td>В-401-2</td>
-                        </tr>
-                        <tr>
-                          <td>Сб</td>
-                          <td>12:40 – 14:10</td>
-                          <td>Технологии разработки приложений (ПР)</td>
-                          <td>В-401-1</td>
-                        </tr>
-                      </tbody>
-                    </table>
+                    {preview?.loading ? (
+                      <div style={{ padding: 12, fontSize: 13, color: 'var(--ant-color-text-secondary)' }}>
+                        <LoadingOutlined style={{ marginRight: 8 }} />
+                        Загрузка расписания на 7 дней...
+                      </div>
+                    ) : preview?.error ? (
+                      <div style={{ color: '#ff7875', fontSize: 13 }}>{preview.error}</div>
+                    ) : !preview || preview.lessons.length === 0 ? (
+                      <div style={{ fontSize: 13, color: 'var(--ant-color-text-tertiary)' }}>
+                        На ближайшие 7 дней занятий не найдено.
+                      </div>
+                    ) : (
+                      <>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: 'var(--ant-color-text-tertiary)',
+                            marginBottom: 8,
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <span>Занятия на ближайшие 7 дней ({preview.lessons.length})</span>
+                          {preview.source && <span>Источник: {preview.source}</span>}
+                        </div>
+                        <table className="pulse-table">
+                          <thead>
+                            <tr>
+                              <th>Дата</th>
+                              <th>Время</th>
+                              <th>Тип</th>
+                              <th>Дисциплина</th>
+                              <th>Аудитория</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {preview.lessons.slice(0, 14).map((l) => (
+                              <tr key={l.id}>
+                                <td style={{ whiteSpace: 'nowrap' }}>
+                                  {l.dateIso ? formatRuDate(l.dateIso) : '—'}
+                                </td>
+                                <td style={{ whiteSpace: 'nowrap' }}>
+                                  {l.timeStart} – {l.timeEnd}
+                                </td>
+                                <td>{l.type}</td>
+                                <td>{l.subject}</td>
+                                <td>{l.room || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

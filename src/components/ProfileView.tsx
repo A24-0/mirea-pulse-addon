@@ -1,10 +1,12 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BellOutlined,
   BgColorsOutlined,
+  CalendarOutlined,
   CheckCircleOutlined,
   CheckOutlined,
+  ClockCircleOutlined,
   CloseOutlined,
   CreditCardOutlined,
   ExclamationCircleOutlined,
@@ -14,19 +16,51 @@ import {
   HistoryOutlined,
   IdcardOutlined,
   InfoCircleOutlined,
+  LoginOutlined,
   LogoutOutlined,
   PushpinOutlined,
   RightOutlined,
   SafetyOutlined,
   ScanOutlined,
+  SwapOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { getQuickServiceById, QUICK_SERVICES } from '../data/quickServices';
-import { QuickServiceId, ThemeMode } from '../types';
+import {
+  CalendarMode,
+  DeadlinePeriod,
+  QuickServiceId,
+  ThemeMode,
+  User,
+} from '../types';
+import {
+  DEFAULT_PERIOD_DAYS,
+  formatAuthSourceLabel,
+  formatPeriodDaysLabel,
+  formatRoleLabel,
+  getUserInitials,
+  normalizePeriodDays,
+  parsePeriodDays,
+  periodCodeForDays,
+} from '../utils/dateFormat';
+import { GroupSearchPicker } from './GroupSearchPicker';
 
 interface ProfileViewProps {
   isMobile?: boolean;
+  user: User | null;
+  activeGroup: string;
+  calendarMode: CalendarMode;
+  deadlinePeriod: DeadlinePeriod;
+  periodDays?: number[];
+  savingPrefs?: boolean;
+  prefsError?: string | null;
+  onChangeActiveGroup: (groupTitle: string) => Promise<void> | void;
+  onChangeCalendarMode: (mode: CalendarMode) => Promise<void> | void;
+  onChangeDeadlinePeriod: (period: DeadlinePeriod) => Promise<void> | void;
+  onChangePeriodDays?: (nextDays: number[]) => Promise<void> | void;
+  onOpenAuthModal: () => void;
+  onLogout: () => Promise<void> | void;
   coloredTags: boolean;
   onToggleColoredTags: (next: boolean) => void;
   themeMode: ThemeMode;
@@ -43,7 +77,7 @@ interface ProfileViewProps {
   onResetDemo: () => void;
 }
 
-type OpenMenuKey = 'theme' | 'tags' | 'quick' | null;
+type OpenMenuKey = 'theme' | 'tags' | 'quick' | 'calMode' | 'dlPeriod' | null;
 
 interface PortalMenuProps {
   anchorEl: HTMLElement | null;
@@ -52,11 +86,6 @@ interface PortalMenuProps {
   children: React.ReactNode;
 }
 
-/**
- * Renders dropdown menu in document.body via createPortal so parent cards
- * NEVER clip it, auto-flips upward when near bottom of viewport, and supports
- * internal wheel/touch scrolling (`max-height: 280px; overflow-y: auto`).
- */
 const PortalDropdownMenu: React.FC<PortalMenuProps> = ({
   anchorEl,
   open,
@@ -147,6 +176,19 @@ const PortalDropdownMenu: React.FC<PortalMenuProps> = ({
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   isMobile = false,
+  user,
+  activeGroup,
+  calendarMode,
+  deadlinePeriod,
+  periodDays,
+  savingPrefs = false,
+  prefsError = null,
+  onChangeActiveGroup,
+  onChangeCalendarMode,
+  onChangeDeadlinePeriod,
+  onChangePeriodDays,
+  onOpenAuthModal,
+  onLogout,
   coloredTags,
   onToggleColoredTags,
   themeMode,
@@ -169,6 +211,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const tagsBtnRef = useRef<HTMLButtonElement | null>(null);
   const quickBtnRef = useRef<HTMLButtonElement | null>(null);
+  const calModeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const dlPeriodBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [stressModalOpen, setStressModalOpen] = useState(false);
@@ -178,8 +222,57 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const activeQuick = getQuickServiceById(quickServiceId);
   const completedOnboarding = 2 + (stressSet ? 1 : 0);
 
+  const displayName = user?.displayName || 'Гость (не авторизован)';
+  const displayEmail = user?.email || 'Войдите для синхронизации профиля и СДО';
+  const studentCode = user?.studentCode || '00Д0000';
+  const initials = getUserInitials(user?.displayName);
+
+  const normalizedPeriodDays = useMemo(
+    () => normalizePeriodDays(periodDays ?? [...DEFAULT_PERIOD_DAYS]),
+    [periodDays]
+  );
+  const periodDaysKey = normalizedPeriodDays.join(',');
+  const [periodDrafts, setPeriodDrafts] = useState<[string, string, string]>([
+    String(normalizedPeriodDays[0]),
+    String(normalizedPeriodDays[1]),
+    String(normalizedPeriodDays[2]),
+  ]);
+
+  useEffect(() => {
+    setPeriodDrafts([
+      String(normalizedPeriodDays[0]),
+      String(normalizedPeriodDays[1]),
+      String(normalizedPeriodDays[2]),
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodDaysKey]);
+
+  const parsedPeriodDrafts = useMemo(() => {
+    const values = periodDrafts.map((raw) => {
+      const trimmed = raw.trim();
+      if (!/^\d+$/.test(trimmed)) return null;
+      const num = Number.parseInt(trimmed, 10);
+      if (!Number.isInteger(num) || num < 1 || num > 365) return null;
+      return num;
+    });
+    const allValidNums = values.every((v): v is number => v !== null);
+    const allDistinct = allValidNums && new Set(values as number[]).size === 3;
+    return {
+      values,
+      isValid: allValidNums && allDistinct,
+      parsed: allValidNums && allDistinct ? (values as number[]) : null,
+    };
+  }, [periodDrafts]);
+
   const themeLabel =
     themeMode === 'dark' ? 'Тёмная' : themeMode === 'light' ? 'Светлая' : 'Системная';
+  const calModeLabel =
+    calendarMode === 'deadlines_only' ? 'Только дедлайны' : 'Расписание и дедлайны';
+  const dlPeriodLabel = formatPeriodDaysLabel(parsePeriodDays(deadlinePeriod));
+
+  const nameLines = displayName.split(' ');
+  const firstLineName = nameLines[0] || displayName;
+  const secondLineName = nameLines.slice(1).join(' ');
 
   return (
     <>
@@ -187,6 +280,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="pulse-card-header" style={{ marginBottom: 20 }}>
           <h1 className={isMobile ? 'm-page-title' : 'pulse-page-title'}>Профиль</h1>
           <div className="pulse-header-actions">
+            <button
+              type="button"
+              className="pulse-btn"
+              onClick={onOpenAuthModal}
+              title="Сменить аккаунт или войти"
+            >
+              {user ? <SwapOutlined /> : <LoginOutlined />}
+              <span>{user ? 'Сменить аккаунт' : 'Войти'}</span>
+            </button>
             <button
               type="button"
               className="pulse-btn pulse-btn-icon"
@@ -210,13 +312,42 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
 
+        {prefsError && (
+          <div className="pulse-alert-error" style={{ marginBottom: 14 }}>
+            {prefsError}
+          </div>
+        )}
+
         {/* User identity header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
-          <div className="profile-avatar-square">АД</div>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 600 }}>Ахмеров Дамир Зинурович</div>
-            <div style={{ fontSize: 13, color: 'var(--ant-color-text-tertiary)' }}>
-              akhmerov.d.z@edu.mirea.ru
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+            flexWrap: 'wrap',
+            marginBottom: 20,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div className="profile-avatar-square">{initials}</div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 16, fontWeight: 600 }}>{displayName}</span>
+                {user && (
+                  <span className="lesson-pair-pill" style={{ fontSize: 12 }}>
+                    {formatRoleLabel(user.role)}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--ant-color-text-tertiary)' }}>
+                {displayEmail}
+              </div>
+              {user && (
+                <div style={{ fontSize: 12, color: 'var(--ant-color-text-secondary)', marginTop: 2 }}>
+                  {formatAuthSourceLabel(user.authSource, user.sdoConnected)}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -288,17 +419,150 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           )}
         </div>
 
-        {/* Settings Grid (2-col on desktop, stacked 1-col on mobile) */}
+        {/* Settings Grid */}
         <div className="detail-two-col">
           {/* Left Column */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div className="profile-group-box">
+            {/* Active Group + Switcher */}
+            <div className="profile-group-box" style={{ overflow: 'visible' }}>
               <div className="profile-list-row">
                 <span className="profile-row-left">
                   <TeamOutlined className="profile-row-icon" />
-                  <span style={{ fontWeight: 500 }}>ЭФБО-13-24</span>
+                  <span style={{ fontWeight: 500 }}>{activeGroup}</span>
                 </span>
-                <span style={{ color: 'var(--ant-color-text-tertiary)' }}>24Т0752</span>
+                <span style={{ color: 'var(--ant-color-text-tertiary)' }}>{studentCode}</span>
+              </div>
+              <div style={{ padding: '10px 16px 14px' }}>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--ant-color-text-tertiary)',
+                    marginBottom: 6,
+                  }}
+                >
+                  Поиск и переключение активной группы расписания
+                </div>
+                <GroupSearchPicker
+                  variant="inline"
+                  activeGroup={activeGroup}
+                  disabled={savingPrefs}
+                  onSelectGroup={onChangeActiveGroup}
+                />
+              </div>
+            </div>
+
+            {/* Calendar & Smart Deadlines Preferences */}
+            <div className="profile-group-box">
+              <button
+                ref={calModeBtnRef}
+                type="button"
+                disabled={savingPrefs}
+                className={`profile-list-row is-clickable ${openMenu === 'calMode' ? 'is-open-row' : ''}`}
+                onClick={() => setOpenMenu((m) => (m === 'calMode' ? null : 'calMode'))}
+              >
+                <span className="profile-row-left">
+                  <CalendarOutlined className="profile-row-icon" />
+                  <span>Режим календаря</span>
+                </span>
+                <span className="profile-row-right">
+                  <span>{calModeLabel}</span>
+                  <span style={{ fontSize: 12 }}>⌄</span>
+                </span>
+              </button>
+
+              <button
+                ref={dlPeriodBtnRef}
+                type="button"
+                disabled={savingPrefs}
+                className={`profile-list-row is-clickable ${openMenu === 'dlPeriod' ? 'is-open-row' : ''}`}
+                onClick={() => setOpenMenu((m) => (m === 'dlPeriod' ? null : 'dlPeriod'))}
+              >
+                <span className="profile-row-left">
+                  <ClockCircleOutlined className="profile-row-icon" />
+                  <span>Период дедлайнов</span>
+                </span>
+                <span className="profile-row-right">
+                  <span>{dlPeriodLabel}</span>
+                  <span style={{ fontSize: 12 }}>⌄</span>
+                </span>
+              </button>
+
+              <div className="period-days-editor">
+                <div className="period-days-editor-title">Настроить периоды дедлайнов (дни)</div>
+                <div className="period-days-inputs-grid">
+                  {[0, 1, 2].map((idx) => (
+                    <label key={idx} className="period-days-field">
+                      <span className="period-days-field-label">Слот {idx + 1}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={365}
+                        step={1}
+                        inputMode="numeric"
+                        data-testid={`period-day-input-${idx}`}
+                        className={`period-days-input ${
+                          parsedPeriodDrafts.values[idx] === null ? 'is-invalid' : ''
+                        }`}
+                        disabled={savingPrefs}
+                        value={periodDrafts[idx]}
+                        onChange={(e) => {
+                          const next: [string, string, string] = [...periodDrafts] as [
+                            string,
+                            string,
+                            string,
+                          ];
+                          next[idx] = e.target.value;
+                          setPeriodDrafts(next);
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <div className="period-days-preview-row" aria-label="Предпросмотр периодов">
+                  {parsedPeriodDrafts.values.map((val, idx) => (
+                    <span
+                      key={idx}
+                      className={`period-days-preview-pill ${val === null ? 'is-invalid' : ''}`}
+                    >
+                      {val !== null ? formatPeriodDaysLabel(val) : '—'}
+                    </span>
+                  ))}
+                </div>
+
+                {!parsedPeriodDrafts.isValid && (
+                  <div className="period-days-error" role="alert">
+                    Периоды должны быть 3 разными числами от 1 до 365
+                  </div>
+                )}
+
+                <div className="period-days-actions">
+                  <button
+                    type="button"
+                    data-testid="period-days-save"
+                    className="pulse-btn pulse-btn-primary period-days-save-btn"
+                    disabled={savingPrefs || !parsedPeriodDrafts.isValid}
+                    onClick={() => {
+                      if (parsedPeriodDrafts.parsed) {
+                        onChangePeriodDays?.(parsedPeriodDrafts.parsed);
+                      }
+                    }}
+                  >
+                    Сохранить
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="period-days-reset"
+                    className="pulse-btn period-days-reset-btn"
+                    disabled={savingPrefs}
+                    onClick={() => {
+                      setPeriodDrafts(['1', '7', '30']);
+                      onChangePeriodDays?.([...DEFAULT_PERIOD_DAYS]);
+                    }}
+                  >
+                    По умолчанию (1 / 7 / 30)
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -309,7 +573,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() =>
                   setInfoModal({
                     title: 'Уважительные отсутствия',
-                    body: 'Последняя загруженная медицинская справка действует до 23.05.2026 (шифр студента 24Т0752). Подать новую справку можно через Студенческий офис.',
+                    body: `Справки и отсутствия привязаны к шифру студента ${studentCode}. Подать новую справку можно через Студенческий офис.`,
                   })
                 }
               >
@@ -322,12 +586,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
                 <div className="profile-excuse-meta">
                   <div>
-                    <div className="profile-excuse-label">Последняя справка</div>
-                    <div className="profile-excuse-val">до 23.05.2026</div>
+                    <div className="profile-excuse-label">Статус справок</div>
+                    <div className="profile-excuse-val">Активно</div>
                   </div>
                   <div>
                     <div className="profile-excuse-label">Шифр студента</div>
-                    <div className="profile-excuse-val">24Т0752</div>
+                    <div className="profile-excuse-val">{studentCode}</div>
                   </div>
                 </div>
               </button>
@@ -335,7 +599,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             {/* Appearance & Quick Access Card */}
             <div className="profile-group-box">
-              {/* Theme dropdown */}
               <button
                 ref={themeBtnRef}
                 type="button"
@@ -352,7 +615,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </span>
               </button>
 
-              {/* Attendance tags dropdown */}
               <button
                 ref={tagsBtnRef}
                 type="button"
@@ -369,7 +631,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </span>
               </button>
 
-              {/* Quick Access dropdown — ALL 7 INTERNAL SERVICES via Portal */}
               <button
                 ref={quickBtnRef}
                 type="button"
@@ -386,7 +647,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </span>
               </button>
 
-              {/* Mobile-exclusive switches matching live pulse.mirea.ru */}
               {isMobile && (
                 <>
                   <div className="profile-list-row">
@@ -434,7 +694,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() =>
                   setInfoModal({
                     title: 'Уважительные отсутствия',
-                    body: 'Последняя загруженная медицинская справка действует до 23.05.2026 (шифр студента 24Т0752). Подать новую справку можно через Студенческий офис.',
+                    body: `Справки и отсутствия привязаны к шифру студента ${studentCode}. Подать новую справку можно через Студенческий офис.`,
                   })
                 }
               >
@@ -447,12 +707,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
                 <div className="profile-excuse-meta">
                   <div>
-                    <div className="profile-excuse-label">Последняя справка</div>
-                    <div className="profile-excuse-val">до 23.05.2026</div>
+                    <div className="profile-excuse-label">Статус справок</div>
+                    <div className="profile-excuse-val">Активно</div>
                   </div>
                   <div>
                     <div className="profile-excuse-label">Шифр студента</div>
-                    <div className="profile-excuse-val">24Т0752</div>
+                    <div className="profile-excuse-val">{studentCode}</div>
                   </div>
                 </div>
               </button>
@@ -469,7 +729,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <span>NFC-пропуск</span>
                 </span>
                 <span className="profile-row-right">
-                  <span>Не активен</span>
+                  <span>{user ? 'Активный' : 'Демо'}</span>
                   <RightOutlined style={{ fontSize: 11 }} />
                 </span>
               </button>
@@ -480,7 +740,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() =>
                   setInfoModal({
                     title: 'Инструкция',
-                    body: 'Пульс РТУ МИРЭА объединяет электронный журнал посещаемости, QR-сканер, расписание, БРС, интерактивную карту всех 4 кампусов, СКУД и бронирование оборудования Проектной зоны В-78.',
+                    body: 'Пульс РТУ МИРЭА объединяет живое расписание групп, умные дедлайны СДО, электронный журнал посещаемости, QR-сканер, интерактивную карту кампусов и сравнение расписаний.',
                   })
                 }
               >
@@ -514,7 +774,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() =>
                   setInfoModal({
                     title: 'Политика конфиденциальности',
-                    body: 'Все данные в локальной версии хранятся исключительно в localStorage вашего браузера и не передаются третьим лицам.',
+                    body: 'Персональные настройки календаря и сессии хранятся на сервере Пульс МИРЭА в защищённой сессии; демо-профили полностью обезличены.',
                   })
                 }
               >
@@ -533,7 +793,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() =>
                   setInfoModal({
                     title: 'История изменений (1.10.1+12074)',
-                    body: '• Интерактивная карта кампусов с маршрутизацией\n• Проектная зона В-78 и бронирование оборудования\n• Мобильная навигация с быстрым QR-сканером\n• Поддержка светлой и тёмной темы оформления',
+                    body: '• Интеграция с сервером расписания МИРЭА и умными дедлайнами СДО\n• Два режима календаря и 3 периода дедлайнов с сохранением в профиле\n• Поиск и переключение любых учебных групп\n• Поддержка светлой и тёмной темы оформления',
                   })
                 }
               >
@@ -567,18 +827,84 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
 
-        {/* Full-width Logout button */}
-        <button
-          type="button"
-          className="profile-logout-btn"
-          onClick={() => setLogoutConfirmOpen(true)}
-        >
-          <LogoutOutlined />
-          <span>Выйти из аккаунта</span>
-        </button>
+        {/* Bottom Auth / Logout actions */}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 20 }}>
+          {user ? (
+            <button
+              type="button"
+              className="profile-logout-btn"
+              style={{ flex: 1, marginTop: 0 }}
+              onClick={() => setLogoutConfirmOpen(true)}
+            >
+              <LogoutOutlined />
+              <span>Выйти из аккаунта</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="pulse-btn pulse-btn-primary"
+              style={{ flex: 1, height: 44, borderRadius: 12 }}
+              onClick={onOpenAuthModal}
+            >
+              <LoginOutlined />
+              <span>Войти в аккаунт</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Portal Dropdowns (never clipped, auto-flip upward, scrollable) */}
+      {/* Portal Dropdowns */}
+      <PortalDropdownMenu
+        anchorEl={calModeBtnRef.current}
+        open={openMenu === 'calMode'}
+        onClose={() => setOpenMenu(null)}
+      >
+        {(
+          [
+            { id: 'schedule_and_deadlines', label: 'Расписание и дедлайны' },
+            { id: 'deadlines_only', label: 'Только дедлайны' },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={`profile-pop-item ${calendarMode === opt.id ? 'is-active' : ''}`}
+            onClick={() => {
+              onChangeCalendarMode(opt.id);
+              setOpenMenu(null);
+            }}
+          >
+            <span>{opt.label}</span>
+            {calendarMode === opt.id && <CheckOutlined style={{ fontSize: 12 }} />}
+          </button>
+        ))}
+      </PortalDropdownMenu>
+
+      <PortalDropdownMenu
+        anchorEl={dlPeriodBtnRef.current}
+        open={openMenu === 'dlPeriod'}
+        onClose={() => setOpenMenu(null)}
+      >
+        {normalizedPeriodDays.map((days) => {
+          const id = periodCodeForDays(days);
+          const label = formatPeriodDaysLabel(days);
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`profile-pop-item ${deadlinePeriod === id ? 'is-active' : ''}`}
+              onClick={() => {
+                onChangeDeadlinePeriod(id);
+                setOpenMenu(null);
+              }}
+            >
+              <span>{label}</span>
+              {deadlinePeriod === id && <CheckOutlined style={{ fontSize: 12 }} />}
+            </button>
+          );
+        })}
+      </PortalDropdownMenu>
+
       <PortalDropdownMenu
         anchorEl={themeBtnRef.current}
         open={openMenu === 'theme'}
@@ -659,7 +985,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         ))}
       </PortalDropdownMenu>
 
-      {/* Exact Student Card Modal */}
+      {/* Student Card Modal */}
       {cardModalOpen && (
         <div
           className="pulse-modal-backdrop"
@@ -685,23 +1011,27 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
 
             <h3 className="student-card-name">
-              Ахмеров
-              <br />
-              Дамир Зинурович
+              {firstLineName}
+              {secondLineName && (
+                <>
+                  <br />
+                  {secondLineName}
+                </>
+              )}
             </h3>
 
             <div style={{ textAlign: 'center', marginBottom: 20 }}>
-              <span className="nfc-status-pill">Активный</span>
+              <span className="nfc-status-pill">{user ? 'Активный' : 'Демо'}</span>
             </div>
 
             <div className="student-card-grid">
               <div>
                 <div className="profile-excuse-label">Группа</div>
-                <div className="student-card-val">ЭФБО-13-24</div>
+                <div className="student-card-val">{activeGroup}</div>
               </div>
               <div>
                 <div className="profile-excuse-label">Личный номер</div>
-                <div className="student-card-val">24Т0752</div>
+                <div className="student-card-val">{studentCode}</div>
               </div>
             </div>
 
@@ -741,7 +1071,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               Укажите ударение в фамилии, чтобы преподаватели правильно произносили ваше имя на перекличке:
             </p>
             <div style={{ fontSize: 20, fontWeight: 600, textAlign: 'center', margin: '12px 0 18px' }}>
-              Ахме́ров Дами́р Зину́рович
+              {user?.displayName || 'Студентов Алексей Борисович'}
             </div>
             <button
               type="button"
@@ -822,9 +1152,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </button>
             </div>
             <p style={{ margin: '0 0 16px', color: 'var(--ant-color-text-secondary)', fontSize: 14 }}>
-              Все локальные настройки, расписания и отметки посещения будут сброшены к исходному состоянию.
+              Текущая сессия будет завершена. Вы также можете сбросить локальные настройки интерфейса.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="pulse-btn"
@@ -835,13 +1165,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 className="pulse-btn"
-                style={{ backgroundColor: '#dc4446', borderColor: '#dc4446', color: '#fff' }}
                 onClick={() => {
                   onResetDemo();
                   setLogoutConfirmOpen(false);
                 }}
               >
-                Сбросить
+                Сбросить настройки
+              </button>
+              <button
+                type="button"
+                className="pulse-btn"
+                style={{ backgroundColor: '#dc4446', borderColor: '#dc4446', color: '#fff' }}
+                onClick={async () => {
+                  setLogoutConfirmOpen(false);
+                  await onLogout();
+                }}
+              >
+                Выйти
               </button>
             </div>
           </div>

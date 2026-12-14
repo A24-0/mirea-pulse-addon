@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeftOutlined,
   CheckOutlined,
@@ -9,19 +9,43 @@ import {
   UpOutlined,
 } from '@ant-design/icons';
 import { GROUP_ROSTER_DEMO } from '../data/pulseData';
+import { GroupStudent, User } from '../types';
 
 interface GroupViewProps {
   isMobile?: boolean;
+  user: User | null;
+  activeGroup: string;
   onBack?: () => void;
 }
 
-export const GroupView: React.FC<GroupViewProps> = ({ isMobile = false, onBack }) => {
+export const GroupView: React.FC<GroupViewProps> = ({
+  isMobile = false,
+  user,
+  activeGroup,
+  onBack,
+}) => {
   const [copied, setCopied] = useState(false);
   const [infoOpen, setInfoOpen] = useState(true);
   const [contactsOpen, setContactsOpen] = useState(true);
 
+  const studentCode = user?.studentCode || '00Д0000';
+
+  const roster: GroupStudent[] = useMemo(() => {
+    return GROUP_ROSTER_DEMO.map((st, idx) => {
+      if (idx === 0 && user) {
+        return {
+          ...st,
+          name: user.displayName,
+          email: user.email || st.email,
+          isStarosta: user.role === 'starosta',
+        };
+      }
+      return st;
+    });
+  }, [user]);
+
   const handleCopy = async () => {
-    const text = GROUP_ROSTER_DEMO.map((s) => `${s.num}. ${s.name}`).join('\n');
+    const text = roster.map((s) => `${s.num}. ${s.name}`).join('\n');
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -62,11 +86,11 @@ export const GroupView: React.FC<GroupViewProps> = ({ isMobile = false, onBack }
               <div className="m-info-stack">
                 <div className="m-info-field">
                   <span className="m-info-label">Мой шифр</span>
-                  <div className="m-info-val">24Т0752</div>
+                  <div className="m-info-val">{studentCode}</div>
                 </div>
                 <div className="m-info-field">
                   <span className="m-info-label">Группа</span>
-                  <div className="m-info-val">ЭФБО-13-24</div>
+                  <div className="m-info-val">{activeGroup}</div>
                 </div>
                 <div className="m-info-field">
                   <span className="m-info-label">Направление подготовки</span>
@@ -111,7 +135,7 @@ export const GroupView: React.FC<GroupViewProps> = ({ isMobile = false, onBack }
         <div className="m-section-card">
           <div className="detail-panel-head">
             <h2 className="detail-section-title" style={{ margin: 0 }}>
-              Список группы ({GROUP_ROSTER_DEMO.length})
+              Список группы ({roster.length})
             </h2>
             <button type="button" className="pulse-btn" onClick={handleCopy}>
               {copied ? <CheckOutlined style={{ color: '#49aa19' }} /> : <CopyOutlined />}
@@ -120,7 +144,7 @@ export const GroupView: React.FC<GroupViewProps> = ({ isMobile = false, onBack }
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {GROUP_ROSTER_DEMO.map((st) => (
+            {roster.map((st) => (
               <div key={st.id} className="m-student-cell">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span className="roster-num">{st.num}</span>
@@ -157,11 +181,11 @@ export const GroupView: React.FC<GroupViewProps> = ({ isMobile = false, onBack }
             <div className="detail-rows">
               <div className="detail-row">
                 <span className="detail-label">Мой шифр</span>
-                <span className="detail-value">24Т0752</span>
+                <span className="detail-value">{studentCode}</span>
               </div>
               <div className="detail-row">
                 <span className="detail-label">Группа</span>
-                <span className="detail-value">ЭФБО-13-24</span>
+                <span className="detail-value">{activeGroup}</span>
               </div>
               <div className="detail-row">
                 <span className="detail-label">Направление подготовки</span>
@@ -194,7 +218,7 @@ export const GroupView: React.FC<GroupViewProps> = ({ isMobile = false, onBack }
         <div className="detail-panel">
           <div className="detail-panel-head">
             <h2 className="detail-section-title" style={{ margin: 0 }}>
-              Список группы ({GROUP_ROSTER_DEMO.length})
+              Список группы ({roster.length})
             </h2>
             <button type="button" className="pulse-btn" onClick={handleCopy}>
               {copied ? <CheckOutlined style={{ color: '#49aa19' }} /> : <CopyOutlined />}
@@ -203,7 +227,7 @@ export const GroupView: React.FC<GroupViewProps> = ({ isMobile = false, onBack }
           </div>
 
           <div className="roster-list">
-            {GROUP_ROSTER_DEMO.map((st) => (
+            {roster.map((st) => (
               <div key={st.id} className="roster-row">
                 <span className="roster-name">
                   <span className="roster-num">{st.num}.</span> {st.name}

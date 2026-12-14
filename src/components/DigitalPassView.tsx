@@ -5,12 +5,22 @@ import {
   IdcardOutlined,
   MobileOutlined,
 } from '@ant-design/icons';
+import { User } from '../types';
 
 interface DigitalPassViewProps {
+  user: User | null;
+  activeGroup: string;
   onBack: () => void;
 }
 
-export const DigitalPassView: React.FC<DigitalPassViewProps> = ({ onBack }) => {
+export const DigitalPassView: React.FC<DigitalPassViewProps> = ({
+  user,
+  activeGroup,
+  onBack,
+}) => {
+  const displayName = user?.displayName || 'Гость (Демо)';
+  const studentCode = user?.studentCode || '00Д0000';
+
   return (
     <div className="pulse-card">
       <div className="pulse-card-header" style={{ marginBottom: 24 }}>
@@ -39,15 +49,17 @@ export const DigitalPassView: React.FC<DigitalPassViewProps> = ({ onBack }) => {
           <div className="detail-rows">
             <div className="detail-row">
               <span className="detail-label">Студент</span>
-              <span className="detail-value">Ахмеров Дамир Зинурович</span>
+              <span className="detail-value">{displayName}</span>
             </div>
             <div className="detail-row">
               <span className="detail-label">Шифр</span>
-              <span className="detail-value">24Т0752 (ЭФБО-13-24)</span>
+              <span className="detail-value">
+                {studentCode} ({activeGroup})
+              </span>
             </div>
             <div className="detail-row">
               <span className="detail-label">Статус</span>
-              <span className="nfc-status-pill">Активный</span>
+              <span className="nfc-status-pill">{user ? 'Активный' : 'Демо-режим'}</span>
             </div>
           </div>
         </div>

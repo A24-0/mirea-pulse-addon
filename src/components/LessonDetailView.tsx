@@ -9,6 +9,7 @@ import {
   DownOutlined,
   ExportOutlined,
   LockOutlined,
+  NodeIndexOutlined,
   OrderedListOutlined,
   ReadOutlined,
   RightOutlined,
@@ -17,12 +18,14 @@ import {
   UpOutlined,
 } from '@ant-design/icons';
 import { GROUP_ROSTER_DEMO } from '../data/pulseData';
-import { AttendanceStatus, LessonItem } from '../types';
-import { formatRuDate, getAttendanceView, getTypeClass } from './VisitingLogsView';
+import { AttendanceStatus, LessonItem, User } from '../types';
+import { formatRuDate } from '../utils/dateFormat';
+import { getAttendanceView, getTypeClass } from './VisitingLogsView';
 
 interface LessonDetailViewProps {
   isMobile?: boolean;
   isQueueSubpage?: boolean;
+  user: User | null;
   dateIso: string;
   lesson: LessonItem;
   scheduleByDate: Record<string, LessonItem[]>;
@@ -31,11 +34,13 @@ interface LessonDetailViewProps {
   onOpenGroupSchedule: () => void;
   onOpenRoomOnMap: (campusId: string, room: string) => void;
   onUpdateMyAttendance: (dateIso: string, lessonId: string, next: AttendanceStatus) => void;
+  onOpenRoadmap?: (subject: string) => void;
 }
 
 export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
   isMobile = false,
   isQueueSubpage = false,
+  user,
   dateIso,
   lesson,
   scheduleByDate,
@@ -44,6 +49,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
   onOpenGroupSchedule,
   onOpenRoomOnMap,
   onUpdateMyAttendance,
+  onOpenRoadmap,
 }) => {
   const [canMarkGroup, setCanMarkGroup] = useState(false);
   const [infoExpanded, setInfoExpanded] = useState(true);
@@ -51,9 +57,24 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
   const [queueOpen, setQueueOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [queueList, setQueueList] = useState<string[]>([
-    'Аббасов Элин Равшанович',
-    'Кимов Павел Арсаланович',
+    'Студент Демо-1',
+    'Студент Демо-2',
   ]);
+
+  const roster = useMemo(() => {
+    return GROUP_ROSTER_DEMO.map((st, idx) => {
+      if (idx === 0 && user) {
+        return {
+          ...st,
+          name: user.displayName,
+          email: user.email || st.email,
+          isStarosta: user.role === 'starosta',
+        };
+      }
+      return st;
+    });
+  }, [user]);
+
   const [rosterMarks, setRosterMarks] = useState<Record<string, AttendanceStatus>>(() => {
     const initial: Record<string, AttendanceStatus> = {};
     GROUP_ROSTER_DEMO.forEach((st, idx) => {
@@ -68,7 +89,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
 
   const markedCount = Object.values(rosterMarks).filter((s) => s === 'present').length;
   const att = getAttendanceView(lesson.attendance);
-  const myName = 'Ахмеров Дамир Зинурович';
+  const myName = user?.displayName || 'Гость (Демо)';
   const inQueue = queueList.includes(myName);
 
   const stats = useMemo(() => {
@@ -102,7 +123,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
     const allPresent = Object.values(rosterMarks).every((s) => s === 'present');
     const nextStatus: AttendanceStatus = allPresent ? 'absent' : 'present';
     const updated: Record<string, AttendanceStatus> = {};
-    for (const st of GROUP_ROSTER_DEMO) {
+    for (const st of roster) {
       updated[st.id] = nextStatus;
     }
     setRosterMarks(updated);
@@ -115,7 +136,6 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
     );
   };
 
-  // Dedicated Queue Subpage (/lessons/visiting-logs/:id/queue)
   if (isQueueSubpage) {
     return (
       <div className={isMobile ? 'm-page-pad' : 'pulse-card'}>
@@ -153,9 +173,6 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
     );
   }
 
-  // ==========================================================================
-  // MOBILE LESSON DETAIL (< 1095px) — Exact Stacked 1-Col Layout
-  // ==========================================================================
   if (isMobile) {
     return (
       <>
@@ -167,7 +184,6 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
             <h1 className="m-page-title">{lesson.subject}</h1>
           </div>
 
-          {/* Card 1: Collapsible Информация о занятии */}
           <div className="m-collapse-card">
             <button
               type="button"
@@ -229,7 +245,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
                     <span className="m-info-label">Преподаватель</span>
                     <div>
                       <button type="button" className="m-navy-chip" onClick={onOpenGroupSchedule}>
-                        {lesson.teacher}
+                        {lesson.teacher || 'Не указан'}
                       </button>
                     </div>
                   </div>
@@ -255,7 +271,18 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
             )}
           </div>
 
-          {/* Standalone Full-Width Очередь Button */}
+          {onOpenRoadmap && (
+            <button
+              type="button"
+              className="m-standalone-queue-btn m-standalone-roadmap-btn"
+              data-testid="lesson-roadmap-btn"
+              onClick={() => onOpenRoadmap(lesson.subject)}
+            >
+              <NodeIndexOutlined />
+              <span>Путь сдач по предмету</span>
+            </button>
+          )}
+
           <button
             type="button"
             className="m-standalone-queue-btn"
@@ -265,7 +292,6 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
             <span>Очередь</span>
           </button>
 
-          {/* Card 2: Могу отметить группу */}
           <div className="m-section-card">
             <div className="m-section-card-title">Могу отметить группу</div>
             <div className="m-section-card-sub">
@@ -297,13 +323,12 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
             </button>
           </div>
 
-          {/* Card 3: Список группы */}
           <div className="m-section-card" style={{ padding: 0, overflow: 'hidden' }}>
             <div className="m-roster-head">
               <span style={{ fontWeight: 600 }}>{lesson.groupName}</span>
               <span style={{ fontSize: 13, color: 'var(--ant-color-text-secondary)' }}>
                 Отмечено <span style={{ color: 'var(--ant-color-primary)', fontWeight: 600 }}>{markedCount}</span> из{' '}
-                {GROUP_ROSTER_DEMO.length}
+                {roster.length}
               </span>
             </div>
 
@@ -342,7 +367,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
               )}
 
               <div className="m-student-cells">
-                {GROUP_ROSTER_DEMO.map((st) => {
+                {roster.map((st) => {
                   const status = rosterMarks[st.id] || 'none';
                   const label = status === 'present' ? '+' : status === 'absent' ? 'Н' : '—';
                   return (
@@ -425,15 +450,23 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
     );
   }
 
-  // ==========================================================================
-  // DESKTOP LESSON DETAIL (> 1095px)
-  // ==========================================================================
   return (
     <>
       <div className="pulse-card">
         <div className="pulse-card-header" style={{ marginBottom: 20, flexWrap: 'wrap' }}>
           <h1 className="pulse-page-title">{lesson.subject}</h1>
           <div className="pulse-header-actions">
+            {onOpenRoadmap && (
+              <button
+                type="button"
+                className="pulse-btn lesson-roadmap-header-btn"
+                data-testid="lesson-roadmap-btn"
+                onClick={() => onOpenRoadmap(lesson.subject)}
+              >
+                <NodeIndexOutlined />
+                <span>Путь сдач</span>
+              </button>
+            )}
             <button type="button" className="pulse-btn" onClick={() => setQueueOpen((v) => !v)}>
               <OrderedListOutlined />
               <span>Очередь ({queueList.length})</span>
@@ -445,7 +478,6 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
         </div>
 
         <div className="detail-two-col">
-          {/* Left: Информация о занятии */}
           <div className="detail-panel">
             <h2 className="detail-section-title">Информация о занятии</h2>
 
@@ -482,7 +514,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
 
               <div className="detail-row">
                 <span className="detail-label">Преподаватель</span>
-                <span className="detail-value">{lesson.teacher}</span>
+                <span className="detail-value">{lesson.teacher || 'Не указан'}</span>
               </div>
 
               <div className="detail-row">
@@ -522,7 +554,6 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
             )}
           </div>
 
-          {/* Right: Посещение */}
           <div className="detail-panel">
             <div className="detail-panel-head">
               <h2 className="detail-section-title" style={{ margin: 0 }}>
@@ -551,7 +582,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
                 onClick={() => setRosterExpanded((v) => !v)}
               >
                 <span>
-                  {lesson.groupName} — Отмечено {markedCount} из {GROUP_ROSTER_DEMO.length}
+                  {lesson.groupName} — Отмечено {markedCount} из {roster.length}
                 </span>
                 {rosterExpanded ? <UpOutlined /> : <DownOutlined />}
               </button>
@@ -566,7 +597,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
 
             {rosterExpanded && (
               <div className="roster-list">
-                {GROUP_ROSTER_DEMO.map((st) => {
+                {roster.map((st) => {
                   const status = rosterMarks[st.id] || 'none';
                   const stAtt = getAttendanceView(status);
                   return (

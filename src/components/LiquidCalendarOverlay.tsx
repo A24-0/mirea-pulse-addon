@@ -1,0 +1,1056 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  CalendarOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CloseOutlined,
+  ExclamationCircleOutlined,
+  InfoCircleOutlined,
+  LeftOutlined,
+  LoadingOutlined,
+  RightOutlined,
+  SyncOutlined,
+  WarningOutlined,
+} from '@ant-design/icons';
+import { DOT_COLOR_BY_TYPE } from '../data/pulseData';
+import {
+  AlignedDeadline,
+  CalendarMode,
+  DeadlinePeriod,
+  DeadlinesCacheMeta,
+  LessonItem,
+  StudentSubmissionSummary,
+  SyncResult,
+} from '../types';
+import {
+  DEFAULT_PERIOD_DAYS,
+  formatMskDateTime,
+  formatMskTime,
+  formatPeriodDaysLabel,
+  formatRuDate,
+  getMonthGridBounds,
+  getTodayMskIso,
+  normalizePeriodDays,
+  parsePeriodDays,
+  periodCodeForDays,
+  toMskDateIso,
+} from '../utils/dateFormat';
+import { attachDeadlinesToLessons, formatDeadlinePoints } from '../utils/lessonDeadlines';
+import { GroupSearchPicker } from './GroupSearchPicker';
+import { LessonWithDeadlinesCard } from './LessonWithDeadlinesCard';
+
+export interface LiquidOrigin {
+  x: number;
+  y: number;
+}
+
+export interface LiquidCalendarOverlayProps {
+  open: boolean;
+  origin: LiquidOrigin;
+  onClose: () => void;
+  selectedDate: string;
+  onSelectDate: (dateIso: string) => void;
+  onOpenLesson: (lessonId: string) => void;
+  onSelectDeadline: (deadline: AlignedDeadline) => void;
+  onOpenRoadmap?: (subject: string) => void;
+  scheduleByDate: Record<string, LessonItem[]>;
+  scheduleLoading?: boolean;
+  scheduleError?: string | null;
+  onEnsureDateRange: (from: string, to: string) => void;
+  activeGroup: string;
+  onChangeActiveGroup: (groupTitle: string) => Promise<void> | void;
+  calendarMode: CalendarMode;
+  onChangeCalendarMode: (mode: CalendarMode) => Promise<void> | void;
+  deadlinePeriod: DeadlinePeriod;
+  onChangeDeadlinePeriod: (period: DeadlinePeriod) => Promise<void> | void;
+  periodDays?: number[];
+  periodDeadlines: AlignedDeadline[];
+  calendarDeadlines: AlignedDeadline[];
+  undatedCount: number;
+  deadlinesLoading?: boolean;
+  deadlinesError?: string | null;
+  onRetryDeadlines?: () => void;
+  deadlinesCache?: DeadlinesCacheMeta | null;
+  studentSummary?: StudentSubmissionSummary | null;
+  syncingSdo?: boolean;
+  sdoError?: string | null;
+  lastSyncResult?: SyncResult | null;
+  onSyncSdo: () => Promise<void> | void;
+  onOpenSdoAuth?: () => void;
+}
+
+const MONTHS_RU = [
+  'Январь',
+  'Февраль',
+  'Март',
+  'Апрель',
+  'Май',
+  'Июнь',
+  'Июль',
+  'Август',
+  'Сентябрь',
+  'Октябрь',
+  'Ноябрь',
+  'Декабрь',
+];
+
+const WEEKDAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+
+const CLOSE_DURATION_MS = 460;
+const REDUCED_CLOSE_DURATION_MS = 160;
+
+function toIsoDateUTC(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getStudyWeekNumber(dateIso: string): number {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const target = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+  const sept1Year = (m || 1) >= 9 ? y : y - 1;
+  const sept1 = new Date(Date.UTC(sept1Year, 8, 1));
+  const sept1Day = (sept1.getUTCDay() + 6) % 7;
+  const week1Monday = new Date(Date.UTC(sept1Year, 8, 1 - sept1Day));
+  const diffDays = Math.floor((target.getTime() - week1Monday.getTime()) / 86400000);
+  return Math.max(1, Math.floor(diffDays / 7) + 1);
+}
+
+function parseMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function deadlineStatusMeta(status: AlignedDeadline['status']): {
+  label: string;
+  cls: string;
+  dotColor: string;
+  icon: React.ReactNode;
+} {
+  switch (status) {
+    case 'submitted':
+      return {
+        label: 'Сдано',
+        cls: 'is-submitted',
+        dotColor: '#52c41a',
+        icon: <CheckCircleOutlined />,
+      };
+    case 'overdue':
+      return {
+        label: 'Просрочено',
+        cls: 'is-overdue',
+        dotColor: '#ff4d4f',
+        icon: <ExclamationCircleOutlined />,
+      };
+    default:
+      return {
+        label: 'Предстоит',
+        cls: 'is-upcoming',
+        dotColor: '#fa8c16',
+        icon: <ClockCircleOutlined />,
+      };
+  }
+}
+
+function getCacheBadgeInfo(cache?: DeadlinesCacheMeta | null): {
+  label: string;
+  cls: string;
+  title: string;
+} {
+  if (cache?.source === 'live') {
+    return {
+      label: 'СДО live',
+      cls: 'is-live',
+      title: cache.syncedAt
+        ? `Актуальные данные СДО (обновлено ${formatMskDateTime(cache.syncedAt)})`
+        : 'Актуальные данные СДО',
+    };
+  }
+  if (cache?.cached) {
+    return {
+      label: 'Кэш группы',
+      cls: 'is-cached',
+      title: cache.syncedAt
+        ? `Общий кэш группы ${cache.group} (обновлено ${formatMskDateTime(cache.syncedAt)})`
+        : 'Общий кэш группы',
+    };
+  }
+  return {
+    label: 'Умный кэш',
+    cls: 'is-smart',
+    title: 'Умное выравнивание дедлайнов по расписанию группы',
+  };
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
+  open,
+  origin,
+  onClose,
+  selectedDate,
+  onSelectDate,
+  onOpenLesson,
+  onSelectDeadline,
+  onOpenRoadmap,
+  scheduleByDate,
+  scheduleLoading = false,
+  scheduleError = null,
+  onEnsureDateRange,
+  activeGroup,
+  onChangeActiveGroup,
+  calendarMode,
+  onChangeCalendarMode,
+  deadlinePeriod,
+  onChangeDeadlinePeriod,
+  periodDays,
+  periodDeadlines,
+  calendarDeadlines,
+  undatedCount,
+  deadlinesLoading = false,
+  deadlinesError = null,
+  onRetryDeadlines,
+  deadlinesCache = null,
+  studentSummary = null,
+  syncingSdo = false,
+  sdoError = null,
+  lastSyncResult = null,
+  onSyncSdo,
+  onOpenSdoAuth,
+}) => {
+  const [rendered, setRendered] = useState(open);
+  const [phase, setPhase] = useState<'entering' | 'open' | 'closing'>('entering');
+  const [maxRadius, setMaxRadius] = useState(1200);
+
+  const initialParts = selectedDate.split('-').map(Number);
+  const [viewYear, setViewYear] = useState(initialParts[0] || 2026);
+  const [viewMonth, setViewMonth] = useState((initialParts[1] || 12) - 1);
+
+  const closeTimerRef = useRef<number | null>(null);
+  const raf1Ref = useRef<number | null>(null);
+  const raf2Ref = useRef<number | null>(null);
+
+  const todayIso = getTodayMskIso();
+
+  // Compute radial expansion distance & drive liquid-fill enter/exit lifecycle
+  useEffect(() => {
+    const clearPending = () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      if (raf1Ref.current !== null) {
+        window.cancelAnimationFrame(raf1Ref.current);
+        raf1Ref.current = null;
+      }
+      if (raf2Ref.current !== null) {
+        window.cancelAnimationFrame(raf2Ref.current);
+        raf2Ref.current = null;
+      }
+    };
+
+    clearPending();
+
+    if (open) {
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+      const r = Math.ceil(
+        Math.hypot(Math.max(origin.x, vw - origin.x), Math.max(origin.y, vh - origin.y)) + 32
+      );
+      setMaxRadius(r);
+
+      const parts = selectedDate.split('-').map(Number);
+      if (parts[0] && parts[1]) {
+        setViewYear(parts[0]);
+        setViewMonth(parts[1] - 1);
+      }
+
+      setRendered(true);
+      setPhase('entering');
+
+      raf1Ref.current = window.requestAnimationFrame(() => {
+        raf2Ref.current = window.requestAnimationFrame(() => {
+          setPhase('open');
+        });
+      });
+    } else if (rendered) {
+      setPhase('closing');
+      const delay = prefersReducedMotion() ? REDUCED_CLOSE_DURATION_MS : CLOSE_DURATION_MS;
+      closeTimerRef.current = window.setTimeout(() => {
+        setRendered(false);
+        closeTimerRef.current = null;
+      }, delay);
+    }
+
+    return clearPending;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, origin.x, origin.y]);
+
+  // Lock body scroll while overlay is mounted
+  useEffect(() => {
+    if (!rendered) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [rendered]);
+
+  // Escape key closes overlay
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  // Ensure visible month range is loaded whenever month changes inside overlay
+  useEffect(() => {
+    if (!rendered) return;
+    const bounds = getMonthGridBounds(viewYear, viewMonth);
+    onEnsureDateRange(bounds.from, bounds.to);
+  }, [rendered, viewYear, viewMonth, onEnsureDateRange]);
+
+  const calendarCells = useMemo(() => {
+    const firstOfMonth = new Date(Date.UTC(viewYear, viewMonth, 1));
+    const startOffset = (firstOfMonth.getUTCDay() + 6) % 7;
+    const gridStart = new Date(Date.UTC(viewYear, viewMonth, 1 - startOffset));
+
+    const cells: { dateIso: string; dayNum: number; isOutside: boolean }[] = [];
+    for (let i = 0; i < 42; i++) {
+      const cellDate = new Date(
+        Date.UTC(gridStart.getUTCFullYear(), gridStart.getUTCMonth(), gridStart.getUTCDate() + i)
+      );
+      cells.push({
+        dateIso: toIsoDateUTC(cellDate),
+        dayNum: cellDate.getUTCDate(),
+        isOutside: cellDate.getUTCMonth() !== viewMonth,
+      });
+    }
+    return cells;
+  }, [viewYear, viewMonth]);
+
+  const deadlinesByDate = useMemo(() => {
+    const map: Record<string, AlignedDeadline[]> = {};
+    for (const d of calendarDeadlines) {
+      if (!d.effectiveDueAt) continue;
+      const dateIso = toMskDateIso(d.effectiveDueAt);
+      if (!map[dateIso]) map[dateIso] = [];
+      map[dateIso].push(d);
+    }
+    return map;
+  }, [calendarDeadlines]);
+
+  const selectedLessons = scheduleByDate[selectedDate] || [];
+  const selectedDayDeadlines = deadlinesByDate[selectedDate] || [];
+
+  const { deadlinesByLessonId, unattachedDeadlines } = useMemo(
+    () => attachDeadlinesToLessons(selectedLessons, selectedDayDeadlines),
+    [selectedLessons, selectedDayDeadlines]
+  );
+
+  const normalizedPeriodDays = useMemo(
+    () => normalizePeriodDays(periodDays ?? [...DEFAULT_PERIOD_DAYS]),
+    [periodDays]
+  );
+
+  if (!rendered) return null;
+
+  const studyWeek = getStudyWeekNumber(selectedDate);
+  const cacheBadge = getCacheBadgeInfo(deadlinesCache);
+  const showLessons = calendarMode === 'schedule_and_deadlines';
+
+  const handlePrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const handleJumpToday = () => {
+    onSelectDate(todayIso);
+    const [ty, tm] = todayIso.split('-').map(Number);
+    setViewYear(ty);
+    setViewMonth(tm - 1);
+  };
+
+  const periodTabs = normalizedPeriodDays.map((d) => ({
+    id: periodCodeForDays(d),
+    days: d,
+    label: formatPeriodDaysLabel(d),
+  }));
+
+  const isSessionExpiredError =
+    sdoError &&
+    (sdoError.toLowerCase().includes('сесс') ||
+      sdoError.toLowerCase().includes('moodlesession') ||
+      sdoError.toLowerCase().includes('авториз'));
+
+  const overlayStyle = {
+    '--liquid-x': `${origin.x}px`,
+    '--liquid-y': `${origin.y}px`,
+    '--liquid-r': `${maxRadius}px`,
+  } as React.CSSProperties;
+
+  const overlayNode = (
+    <div
+      className={`liquid-cal-overlay is-${phase}`}
+      style={overlayStyle}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Полноэкранный умный календарь"
+      data-testid="mobile-calendar-overlay"
+    >
+      {/* Organic water-wave ripple sheen expanding ahead of the fill */}
+      <div className="liquid-cal-ripple" aria-hidden="true" />
+
+      {/* Sticky Top Bar */}
+      <header className="liquid-cal-topbar">
+        <div className="liquid-cal-topbar-left">
+          <GroupSearchPicker
+            variant="pill"
+            activeGroup={activeGroup}
+            onSelectGroup={onChangeActiveGroup}
+          />
+          <span
+            className={`liquid-cal-cache-pill ${cacheBadge.cls}`}
+            title={cacheBadge.title}
+            data-testid="calendar-cache-pill"
+          >
+            <span className="liquid-cal-cache-dot" aria-hidden="true" />
+            <span>{cacheBadge.label}</span>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          className="liquid-cal-close-btn"
+          aria-label="Закрыть календарь"
+          data-testid="mobile-calendar-close"
+          onClick={onClose}
+        >
+          <CloseOutlined />
+        </button>
+      </header>
+
+      {/* Scrollable Body */}
+      <div className="liquid-cal-scroll">
+        {/* Mode Segmented Toggle */}
+        <div className="liquid-cal-mode-wrap">
+          <div
+            className="pulse-mode-segmented liquid-cal-mode-segmented"
+            role="group"
+            aria-label="Режим отображения календаря"
+          >
+            <button
+              type="button"
+              className={`pulse-mode-seg-btn ${
+                calendarMode === 'schedule_and_deadlines' ? 'is-active' : ''
+              }`}
+              onClick={() => onChangeCalendarMode('schedule_and_deadlines')}
+            >
+              <CalendarOutlined />
+              <span>Расписание и дедлайны</span>
+            </button>
+            <button
+              type="button"
+              className={`pulse-mode-seg-btn ${
+                calendarMode === 'deadlines_only' ? 'is-active' : ''
+              }`}
+              onClick={() => onChangeCalendarMode('deadlines_only')}
+            >
+              <ClockCircleOutlined />
+              <span>Только дедлайны</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Full Month Calendar Grid Card */}
+        <section className="liquid-cal-grid-card" aria-label="Календарь месяца">
+          <div className="liquid-cal-month-bar">
+            <div className="liquid-cal-month-nav">
+              <button
+                type="button"
+                className="calendar-arrow-btn"
+                aria-label="Предыдущий месяц"
+                onClick={handlePrevMonth}
+              >
+                <LeftOutlined />
+              </button>
+              <h2 className="liquid-cal-month-title">
+                {MONTHS_RU[viewMonth]} {viewYear}
+              </h2>
+              <button
+                type="button"
+                className="calendar-arrow-btn"
+                aria-label="Следующий месяц"
+                onClick={handleNextMonth}
+              >
+                <RightOutlined />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="liquid-cal-today-btn"
+              onClick={handleJumpToday}
+            >
+              Сегодня
+            </button>
+          </div>
+
+          <div className="liquid-cal-week-meta">
+            <span className="liquid-cal-study-week">{studyWeek} учебная неделя</span>
+            <span className="liquid-cal-selected-date">{formatRuDate(selectedDate)}</span>
+          </div>
+
+          <div className="calendar-weekdays">
+            {WEEKDAYS.map((day) => (
+              <div key={day} className="calendar-weekday">
+                {day}
+              </div>
+            ))}
+          </div>
+
+          <div className="calendar-days-grid">
+            {calendarCells.map((cell) => {
+              const isSelected = cell.dateIso === selectedDate;
+              const isToday = cell.dateIso === todayIso;
+              const lessons = showLessons ? scheduleByDate[cell.dateIso] || [] : [];
+              const dayDeadlines = deadlinesByDate[cell.dateIso] || [];
+
+              return (
+                <button
+                  key={cell.dateIso}
+                  type="button"
+                  className={[
+                    'calendar-day-cell',
+                    cell.isOutside ? 'is-outside' : '',
+                    isSelected ? 'is-selected' : '',
+                    isToday ? 'is-today' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  onClick={() => {
+                    onSelectDate(cell.dateIso);
+                    const [cy, cm] = cell.dateIso.split('-').map(Number);
+                    if (cy !== viewYear || cm - 1 !== viewMonth) {
+                      setViewYear(cy);
+                      setViewMonth(cm - 1);
+                    }
+                  }}
+                >
+                  <span className="calendar-day-num">{cell.dayNum}</span>
+                  <span className="calendar-dots">
+                    {lessons.slice(0, 4).map((l) => (
+                      <span
+                        key={l.id}
+                        className="calendar-dot"
+                        style={{ backgroundColor: DOT_COLOR_BY_TYPE[l.type] }}
+                      />
+                    ))}
+                    {dayDeadlines.slice(0, 3).map((d) => (
+                      <span
+                        key={d.id}
+                        className="calendar-dot is-deadline"
+                        style={{ backgroundColor: deadlineStatusMeta(d.status).dotColor }}
+                      />
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Compact Legend */}
+          <div className="liquid-cal-legend">
+            {showLessons && (
+              <>
+                <span className="calendar-legend-item">
+                  <span className="calendar-dot" style={{ backgroundColor: DOT_COLOR_BY_TYPE.ПР }} />
+                  ПР
+                </span>
+                <span className="calendar-legend-item">
+                  <span className="calendar-dot" style={{ backgroundColor: DOT_COLOR_BY_TYPE.ЛК }} />
+                  ЛК
+                </span>
+                <span className="calendar-legend-item">
+                  <span className="calendar-dot" style={{ backgroundColor: DOT_COLOR_BY_TYPE.ЛАБ }} />
+                  ЛАБ
+                </span>
+              </>
+            )}
+            <span className="calendar-legend-item">
+              <span className="calendar-dot is-deadline" style={{ backgroundColor: '#fa8c16' }} />
+              Предстоит
+            </span>
+            <span className="calendar-legend-item">
+              <span className="calendar-dot is-deadline" style={{ backgroundColor: '#ff4d4f' }} />
+              Просрочено
+            </span>
+            <span className="calendar-legend-item">
+              <span className="calendar-dot is-deadline" style={{ backgroundColor: '#52c41a' }} />
+              Сдано
+            </span>
+          </div>
+        </section>
+
+        {/* Selected-Day Smart Feed */}
+        <section className="liquid-cal-day-feed" aria-label="События выбранного дня">
+          <div className="liquid-cal-section-head">
+            <h3 className="liquid-cal-section-title">События на {formatRuDate(selectedDate)}</h3>
+            <div className="liquid-cal-section-counts">
+              {selectedDayDeadlines.length > 0 && (
+                <span className="liquid-cal-count-pill is-deadline">
+                  Дедлайны: {selectedDayDeadlines.length}
+                </span>
+              )}
+              {showLessons && selectedLessons.length > 0 && (
+                <span className="liquid-cal-count-pill">Пары: {selectedLessons.length}</span>
+              )}
+            </div>
+          </div>
+
+          {/* Mode: Deadlines Only */}
+          {!showLessons && (
+            <>
+              {selectedDayDeadlines.length > 0 ? (
+                <div className="liquid-cal-subblock">
+                  <div className="day-section-caption">Умные дедлайны СДО</div>
+                  {selectedDayDeadlines.map((d) => {
+                    const st = deadlineStatusMeta(d.status);
+                    const kindLabel = d.kind === 'quiz' ? 'Тест СДО' : 'Дедлайн СДО';
+                    const timeStr = d.effectiveDueAt ? formatMskTime(d.effectiveDueAt) : '';
+                    const sdoStr = d.sdoDueAt ? formatMskDateTime(d.sdoDueAt) : null;
+                    const matchedDate = d.matchedLesson?.dateIso
+                      ? formatRuDate(d.matchedLesson.dateIso)
+                      : null;
+                    const pointsLabel = formatDeadlinePoints(d.points, d.maxPoints);
+
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        className={`lesson-card deadline-day-card liquid-cal-deadline-card ${st.cls}`}
+                        onClick={() => onSelectDeadline(d)}
+                      >
+                        <div className="lesson-card-top">
+                          <div className="lesson-badges">
+                            <span
+                              className={`deadline-kind-pill ${
+                                d.kind === 'quiz' ? 'is-quiz' : 'is-assign'
+                              }`}
+                            >
+                              {kindLabel}
+                            </span>
+                            <span className={`deadline-status-pill ${st.cls}`}>
+                              {st.icon}
+                              <span>{st.label}</span>
+                            </span>
+                            {pointsLabel && (
+                              <span className="deadline-points-pill">{pointsLabel}</span>
+                            )}
+                            {d.matchedLesson && (
+                              <span className="lesson-pair-pill">
+                                пара №{d.matchedLesson.pairNumber}
+                              </span>
+                            )}
+                          </div>
+                          {timeStr && <span className="lesson-time">до {timeStr}</span>}
+                        </div>
+
+                        <h5 className="lesson-title" style={{ marginBottom: 4 }}>
+                          {d.title}
+                        </h5>
+                        <div className="liquid-cal-deadline-subject">{d.subjectName}</div>
+
+                        {/* Smart placement explanation */}
+                        <div className="liquid-cal-placement-box">
+                          {d.matchedLesson && (
+                            <div className="liquid-cal-placement-row">
+                              <CalendarOutlined style={{ color: 'var(--ant-color-primary)' }} />
+                              <span>
+                                Привязано к паре:{' '}
+                                <strong>
+                                  {matchedDate ? `${matchedDate} · ` : ''}пара №
+                                  {d.matchedLesson.pairNumber} ({d.matchedLesson.timeStart}–
+                                  {d.matchedLesson.timeEnd})
+                                </strong>
+                                {d.matchedLesson.room ? ` · ${d.matchedLesson.room}` : ''}
+                              </span>
+                            </div>
+                          )}
+
+                          {sdoStr && (
+                            <div className="liquid-cal-placement-row is-muted">
+                              <ClockCircleOutlined />
+                              <span>Официально в СДО: {sdoStr}</span>
+                            </div>
+                          )}
+
+                          {d.divergenceHint && (
+                            <div className="liquid-cal-placement-row is-hint">
+                              <InfoCircleOutlined />
+                              <span>{d.divergenceHint}</span>
+                            </div>
+                          )}
+
+                          {d.isStaleSdoDue && (
+                            <div style={{ marginTop: 4 }}>
+                              <span className="deadline-stale-pill">
+                                <WarningOutlined /> Устаревшая дата в СДО
+                              </span>
+                            </div>
+                          )}
+
+                          {d.alignmentReason && (
+                            <div className="liquid-cal-alignment-reason">
+                              Правило: <code>{d.alignmentReason}</code>
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="empty-day-card">
+                  Дедлайнов на {formatRuDate(selectedDate)} нет
+                  <div style={{ fontSize: 12, marginTop: 6, opacity: 0.75 }}>
+                    Включён режим «Только дедлайны» — учебные пары скрыты
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Mode: Schedule + Attached Deadlines */}
+          {showLessons && (
+            <>
+              <div className="liquid-cal-subblock">
+                {selectedLessons.length > 0 && (
+                  <div className="day-section-caption">Расписание пар</div>
+                )}
+
+                {scheduleError && (
+                  <div className="pulse-alert-error" style={{ marginBottom: 8 }}>
+                    {scheduleError}
+                  </div>
+                )}
+
+                {scheduleLoading && selectedLessons.length === 0 ? (
+                  <div className="empty-day-card">
+                    <LoadingOutlined style={{ marginRight: 8 }} />
+                    Загрузка расписания для {activeGroup}...
+                  </div>
+                ) : selectedLessons.length === 0 && selectedDayDeadlines.length === 0 ? (
+                  <div className="empty-day-card">
+                    Занятий и дедлайнов на {formatRuDate(selectedDate)} нет
+                  </div>
+                ) : selectedLessons.length === 0 ? (
+                  <div className="empty-day-card" style={{ padding: '18px 16px' }}>
+                    Занятий на {formatRuDate(selectedDate)} нет
+                  </div>
+                ) : (
+                  selectedLessons.map((lesson, idx) => {
+                    const prev = idx > 0 ? selectedLessons[idx - 1] : null;
+                    const breakMinutes = prev
+                      ? Math.max(0, parseMinutes(lesson.timeStart) - parseMinutes(prev.timeEnd))
+                      : 0;
+
+                    return (
+                      <React.Fragment key={lesson.id}>
+                        {idx > 0 && breakMinutes > 0 && (
+                          <div className="break-row">
+                            <span>Перерыв</span>
+                            <span>{breakMinutes} мин</span>
+                          </div>
+                        )}
+
+                        <LessonWithDeadlinesCard
+                          lesson={lesson}
+                          attachedDeadlines={deadlinesByLessonId[lesson.id] || []}
+                          onOpenLesson={(id) => {
+                            onClose();
+                            onOpenLesson(id);
+                          }}
+                          onSelectDeadline={onSelectDeadline}
+                          onOpenRoadmap={onOpenRoadmap}
+                        />
+                      </React.Fragment>
+                    );
+                  })
+                )}
+              </div>
+
+              {unattachedDeadlines.length > 0 && (
+                <div className="liquid-cal-subblock">
+                  <div className="day-section-caption">
+                    Дедлайны вне пар · {formatRuDate(selectedDate)}
+                  </div>
+                  {unattachedDeadlines.map((d) => {
+                    const st = deadlineStatusMeta(d.status);
+                    const kindLabel = d.kind === 'quiz' ? 'Тест СДО' : 'Дедлайн СДО';
+                    const timeStr = d.effectiveDueAt ? formatMskTime(d.effectiveDueAt) : '';
+                    const pointsLabel = formatDeadlinePoints(d.points, d.maxPoints);
+
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        className={`lesson-card deadline-day-card liquid-cal-deadline-card ${st.cls}`}
+                        onClick={() => onSelectDeadline(d)}
+                      >
+                        <div className="lesson-card-top">
+                          <div className="lesson-badges">
+                            <span
+                              className={`deadline-kind-pill ${
+                                d.kind === 'quiz' ? 'is-quiz' : 'is-assign'
+                              }`}
+                            >
+                              {kindLabel}
+                            </span>
+                            <span className={`deadline-status-pill ${st.cls}`}>
+                              {st.icon}
+                              <span>{st.label}</span>
+                            </span>
+                            {pointsLabel && (
+                              <span className="deadline-points-pill">{pointsLabel}</span>
+                            )}
+                          </div>
+                          {timeStr && <span className="lesson-time">до {timeStr}</span>}
+                        </div>
+
+                        <h5 className="lesson-title" style={{ marginBottom: 4 }}>
+                          {d.title}
+                        </h5>
+                        <div className="liquid-cal-deadline-subject">{d.subjectName}</div>
+
+                        {(d.divergenceHint || d.isStaleSdoDue) && (
+                          <div className="deadline-inline-hint">
+                            {d.isStaleSdoDue && (
+                              <span className="deadline-stale-pill">
+                                <WarningOutlined /> Устаревшая дата в СДО
+                              </span>
+                            )}
+                            {d.divergenceHint && <span>{d.divergenceHint}</span>}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        {/* Period Deadlines Tabs (Today / 7d / 30d) */}
+        <section className="liquid-cal-period-section" aria-label="Дедлайны по периодам">
+          <div className="liquid-cal-period-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h3 className="liquid-cal-section-title">Ближайшие дедлайны</h3>
+              <span className="lesson-pair-pill">
+                {activeGroup} · {periodDeadlines.length}
+              </span>
+              {studentSummary && (
+                <span className="student-submitted-pill">
+                  <CheckCircleOutlined />
+                  <span>Сдано вами: {studentSummary.submittedCount}</span>
+                </span>
+              )}
+              {undatedCount > 0 && (
+                <span style={{ fontSize: 12, color: 'var(--ant-color-text-tertiary)' }}>
+                  Без даты: {undatedCount}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="pulse-btn liquid-cal-sync-btn"
+              disabled={syncingSdo}
+              onClick={() => onSyncSdo()}
+            >
+              <SyncOutlined spin={syncingSdo} />
+              <span>{syncingSdo ? 'Синхронизация...' : 'СДО'}</span>
+            </button>
+          </div>
+
+          <div
+            className="pulse-mode-segmented liquid-cal-period-tabs"
+            role="tablist"
+            aria-label="Период дедлайнов"
+          >
+            {periodTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={deadlinePeriod === tab.id}
+                className={`pulse-mode-seg-btn ${deadlinePeriod === tab.id ? 'is-active' : ''}`}
+                onClick={() => onChangeDeadlinePeriod(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {lastSyncResult && !sdoError && (
+            <div className="deadlines-sync-banner" style={{ marginTop: 10, marginBottom: 0 }}>
+              <CheckCircleOutlined style={{ color: '#49aa19' }} />
+              <span>
+                Синхронизировано: <strong>{lastSyncResult.syncedActivities}</strong> (выровнено{' '}
+                {lastSyncResult.alignedCount})
+              </span>
+            </div>
+          )}
+
+          {sdoError && (
+            <div className="pulse-alert-error" style={{ marginTop: 10, marginBottom: 0 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span>{sdoError}</span>
+                {isSessionExpiredError && onOpenSdoAuth && (
+                  <button
+                    type="button"
+                    className="pulse-btn"
+                    style={{ height: 28, fontSize: 12 }}
+                    onClick={onOpenSdoAuth}
+                  >
+                    Обновить сессию
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="liquid-cal-period-list">
+            {deadlinesError ? (
+              <div className="pulse-alert-error" style={{ marginBottom: 0 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span>{deadlinesError}</span>
+                  {onRetryDeadlines && (
+                    <button
+                      type="button"
+                      className="pulse-btn"
+                      style={{ height: 28 }}
+                      onClick={onRetryDeadlines}
+                    >
+                      Повторить
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : deadlinesLoading ? (
+              <div className="empty-day-card" style={{ padding: 20 }}>
+                <LoadingOutlined style={{ marginRight: 8 }} />
+                Загрузка дедлайнов...
+              </div>
+            ) : periodDeadlines.length === 0 ? (
+              <div className="empty-day-card" style={{ padding: 20 }}>
+                На период «{formatPeriodDaysLabel(parsePeriodDays(deadlinePeriod))}» дедлайнов нет.
+              </div>
+            ) : (
+              periodDeadlines.map((d) => {
+                const st = deadlineStatusMeta(d.status);
+                const kindLabel = d.kind === 'quiz' ? 'Тест' : 'Задание';
+                const effStr = d.effectiveDueAt ? formatMskDateTime(d.effectiveDueAt) : 'Без даты';
+                const pointsLabel = formatDeadlinePoints(d.points, d.maxPoints);
+
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className={`deadline-card ${st.cls}`}
+                    onClick={() => onSelectDeadline(d)}
+                  >
+                    <div className="lesson-card-top">
+                      <div className="lesson-badges">
+                        <span
+                          className={`deadline-kind-pill ${
+                            d.kind === 'quiz' ? 'is-quiz' : 'is-assign'
+                          }`}
+                        >
+                          {kindLabel}
+                        </span>
+                        <span className={`deadline-status-pill ${st.cls}`}>
+                          {st.icon}
+                          <span>{st.label}</span>
+                        </span>
+                        {pointsLabel && (
+                          <span className="deadline-points-pill">{pointsLabel}</span>
+                        )}
+                      </div>
+                      <span className="deadline-date-badge">{effStr}</span>
+                    </div>
+
+                    <div className="deadline-card-title">{d.title}</div>
+                    <div className="deadline-card-subject">{d.subjectName}</div>
+
+                    {d.matchedLesson && (
+                      <div className="deadline-card-lesson">
+                        Пара №{d.matchedLesson.pairNumber} ({d.matchedLesson.timeStart}) ·{' '}
+                        {d.matchedLesson.room}
+                      </div>
+                    )}
+
+                    {d.divergenceHint && (
+                      <div className="deadline-card-hint">{d.divergenceHint}</div>
+                    )}
+
+                    {d.isStaleSdoDue && (
+                      <div style={{ marginTop: 6 }}>
+                        <span className="deadline-stale-pill">
+                          <WarningOutlined /> Дата в СДО устарела
+                        </span>
+                      </div>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+
+  return createPortal(overlayNode, document.body);
+};
