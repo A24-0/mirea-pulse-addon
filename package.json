@@ -4,10 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "test": "vitest run",
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:unit": "vitest run",
+    "test:backend": "cd backend && go test ./...",
+    "test:e2e": "playwright test",
+    "verify": "npm run build && npm run test:unit && npm run test:backend && npm run test:e2e",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ant-design/icons": "^5.6.1",
@@ -15,14 +19,16 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.15",
+    "@playwright/test": "^1.66.0",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
-    "jsdom": "^31.3.0",
+    "fast-check": "^4.11.0",
     "typescript": "~5.8.3",
     "vite": "^6.3.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "jsdom": "^31.3.0"
   }
 }

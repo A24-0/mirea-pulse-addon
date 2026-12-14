@@ -32,12 +32,12 @@ var (
 )
 
 type pendingChallenge struct {
-	httpClient *http.Client
-	actionURL  string
-	kind       string
-	fields     map[string]string
-	referer    string
-	expiresAt  time.Time
+	httpClient   *http.Client
+	actionURL    string
+	referer      string
+	kind         string
+	hiddenFields map[string]string
+	expiresAt    time.Time
 }
 
 // Client handles real MIREA MoodleSession validation and SSO/OIDC credential login.
@@ -285,21 +285,23 @@ func (c *Client) Submit2FACode(ctx context.Context, challengeID, code string) (d
 	}
 
 	form := url.Values{}
-	for key, value := range ch.fields {
-		form.Set(key, value)
+	for k, v := range ch.hiddenFields {
+		form.Set(k, v)
 	}
 	switch ch.kind {
 	case "email_code":
+		// MIREA Keycloak JS submit handler appends login=true; emailCode alone reloads the form.
+		form.Set("login", "true")
 		form.Set("emailCode", trimmedCode)
-		form.Set("login", "true")
-	case "max_otp":
-		form.Set("code", trimmedCode)
-		form.Set("login", "true")
 	default:
 		form.Set("otp", trimmedCode)
 	}
 
-	respBody, respURL, status, err := c.doRequest(ctx, ch.httpClient, http.MethodPost, ch.actionURL, form, ch.referer)
+	referer := ch.referer
+	if referer == "" {
+		referer = ch.actionURL
+	}
+	respBody, respURL, status, err := c.doRequest(ctx, ch.httpClient, http.MethodPost, ch.actionURL, form, referer)
 	if err != nil {
 		return domain.MireaAuthOutcome{}, &domain.AuthError{
 			Code:    "ERR_UPSTREAM_UNAVAILABLE",
@@ -365,18 +367,17 @@ func (c *Client) finishKeycloakFlow(ctx context.Context, httpClient *http.Client
 	}
 
 	// Detect 2FA / OTP / Email / QR challenge.
-	if twoFA := detect2FAChallenge(respBody, respURL); twoFA != nil {
+	if twoFA, hiddenFields := detect2FAChallenge(respBody, respURL); twoFA != nil {
 		if twoFA.ActionURL != "" {
-			_, fields := extractKeycloakLoginForm(respBody, respURL)
-			twoFA.ChallengeID = c.savePendingChallenge(httpClient, twoFA.ActionURL, twoFA.Kind, fields, respURL.String())
-		}
-		message := twoFA.Message
-		if upstreamError := extractKeycloakError(respBody); upstreamError != "" {
-			message = upstreamError
+			ref := ""
+			if respURL != nil {
+				ref = respURL.String()
+			}
+			twoFA.ChallengeID = c.savePendingChallenge(httpClient, twoFA.ActionURL, ref, twoFA.Kind, hiddenFields)
 		}
 		return domain.MireaAuthOutcome{}, &domain.AuthError{
 			Code:      "ERR_2FA_REQUIRED",
-			Message:   message,
+			Message:   twoFA.Message,
 			Cause:     domain.Err2FARequired,
 			Challenge: twoFA,
 		}
@@ -404,18 +405,22 @@ func (c *Client) finishKeycloakFlow(ctx context.Context, httpClient *http.Client
 	return c.fetchProfileWithClient(ctx, httpClient, cookieVal, domain.AuthSourceMirea)
 }
 
-func (c *Client) savePendingChallenge(httpClient *http.Client, actionURL, kind string, fields map[string]string, referer string) string {
+func (c *Client) savePendingChallenge(httpClient *http.Client, actionURL, referer, kind string, hiddenFields map[string]string) string {
 	buf := make([]byte, 16)
 	_, _ = rand.Read(buf)
 	id := hex.EncodeToString(buf)
+	fieldsCopy := make(map[string]string, len(hiddenFields))
+	for k, v := range hiddenFields {
+		fieldsCopy[k] = v
+	}
 	c.mu.Lock()
 	c.challenges[id] = pendingChallenge{
-		httpClient: httpClient,
-		actionURL:  actionURL,
-		kind:       kind,
-		fields:     fields,
-		referer:    referer,
-		expiresAt:  time.Now().Add(5 * time.Minute),
+		httpClient:   httpClient,
+		actionURL:    actionURL,
+		referer:      referer,
+		kind:         kind,
+		hiddenFields: fieldsCopy,
+		expiresAt:    time.Now().Add(5 * time.Minute),
 	}
 	c.mu.Unlock()
 	return id
@@ -699,32 +704,40 @@ func detectUpstreamChallenge(body string, status int) *domain.AuthChallengeInfo 
 	}
 }
 
-func detect2FAChallenge(body string, finalURL *url.URL) *domain.AuthChallengeInfo {
+func detect2FAChallenge(body string, finalURL *url.URL) (*domain.AuthChallengeInfo, map[string]string) {
 	pageID := extractKCPageID(body)
 	low := strings.ToLower(body)
-	actionURL, _ := extractKeycloakLoginForm(body, finalURL)
+	actionURL, hidden := extractKeycloakLoginForm(body, finalURL)
 
 	switch pageID {
 	case "login-otp", "login-otp.ftl":
-		return &domain.AuthChallengeInfo{Kind: "totp", Message: "Требуется одноразовый код 2FA (TOTP)", ActionURL: actionURL}
+		return &domain.AuthChallengeInfo{Kind: "totp", Message: "Требуется одноразовый код 2FA (TOTP)", ActionURL: actionURL}, hidden
 	case "login-max-otp", "login-max-otp.ftl":
-		return &domain.AuthChallengeInfo{Kind: "max_otp", Message: "Требуется код подтверждения MAX OTP", ActionURL: actionURL}
+		return &domain.AuthChallengeInfo{Kind: "max_otp", Message: "Требуется код подтверждения MAX OTP", ActionURL: actionURL}, hidden
 	case "email-code-form", "email-code-form.ftl":
-		return &domain.AuthChallengeInfo{Kind: "email_code", Message: "Требуется код подтверждения с электронной почты", ActionURL: actionURL}
+		return &domain.AuthChallengeInfo{Kind: "email_code", Message: "Требуется код подтверждения с электронной почты", ActionURL: actionURL}, hidden
 	case "qr-login", "qr-login.ftl":
-		return &domain.AuthChallengeInfo{Kind: "qr_login", Message: "Требуется подтверждение входа по QR-коду", ActionURL: actionURL}
+		return &domain.AuthChallengeInfo{Kind: "qr_login", Message: "Требуется подтверждение входа по QR-коду", ActionURL: actionURL}, hidden
 	case "select-authenticator", "select-authenticator.ftl":
-		return &domain.AuthChallengeInfo{Kind: "select_authenticator", Message: "Требуется выбор способа двухфакторной аутентификации", ActionURL: actionURL}
+		return &domain.AuthChallengeInfo{Kind: "select_authenticator", Message: "Требуется выбор способа двухфакторной аутентификации", ActionURL: actionURL}, hidden
 	}
 
-	if strings.Contains(low, `name="otp"`) || strings.Contains(low, `name="emailcode"`) || strings.Contains(low, "код подтверждения") {
+	if strings.Contains(low, `name="emailcode"`) {
+		return &domain.AuthChallengeInfo{
+			Kind:      "email_code",
+			Message:   "Требуется код подтверждения с электронной почты",
+			ActionURL: actionURL,
+		}, hidden
+	}
+
+	if strings.Contains(low, `name="otp"`) || strings.Contains(low, "код подтверждения") {
 		return &domain.AuthChallengeInfo{
 			Kind:      "otp",
 			Message:   "Требуется подтверждение 2FA",
 			ActionURL: actionURL,
-		}
+		}, hidden
 	}
-	return nil
+	return nil, nil
 }
 
 func extractKCPageID(htmlBody string) string {

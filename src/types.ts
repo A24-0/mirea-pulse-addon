@@ -280,6 +280,7 @@ export interface AuthLoginResponse {
 export interface AuthMeResponse {
   user: User;
   preferences: UserPreferences;
+  sessionToken?: string;
 }
 
 export interface SyncResult {

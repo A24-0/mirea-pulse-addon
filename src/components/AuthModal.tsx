@@ -67,7 +67,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setErrorMsg(err.message);
         setChallenge(err.challenge ?? null);
       } else {
-        setErrorMsg('Не удалось выполнить вход в демо-аккаунт');
+        setErrorMsg('Не удалось войти в демо-аккаунт. Попробуйте ещё раз');
       }
     } finally {
       setSubmittingId(null);
@@ -77,7 +77,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleMireaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password) {
-      setErrorMsg('Введите логин и пароль от учётной записи МИРЭА');
+      setErrorMsg('Введите логин и пароль от аккаунта МИРЭА');
       return;
     }
     setSubmittingId('mirea');
@@ -95,8 +95,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
         setChallenge(err.challenge ?? null);
+        if (err.challenge?.challengeId) {
+          setTwoFACode('');
+        }
       } else {
-        setErrorMsg('Ошибка авторизации МИРЭА');
+        setErrorMsg('Не удалось войти через МИРЭА. Проверьте логин и пароль');
       }
     } finally {
       setSubmittingId(null);
@@ -122,8 +125,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       onSuccess(resp);
     } catch (err) {
       if (err instanceof ApiError) {
-        setErrorMsg(err.message);
-        setChallenge(err.challenge ?? null);
+        if (err.code === 'ERR_2FA_REQUIRED' && err.challenge?.challengeId) {
+          setErrorMsg('Код не принят или требуется повторное подтверждение. Введите актуальный код.');
+          setChallenge(err.challenge);
+          setTwoFACode('');
+        } else {
+          setErrorMsg(err.message);
+          setChallenge(err.challenge ?? null);
+        }
       } else {
         setErrorMsg('Не удалось подтвердить код');
       }
@@ -153,7 +162,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setErrorMsg(err.message);
         setChallenge(err.challenge ?? null);
       } else {
-        setErrorMsg('Не удалось проверить MoodleSession');
+        setErrorMsg('Не удалось проверить сессию. Скопируйте MoodleSession заново');
       }
     } finally {
       setSubmittingId(null);
@@ -189,8 +198,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
-        <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--ant-color-text-secondary)' }}>
-          Выберите демо-профиль для мгновенного старта или войдите через аккаунт РТУ МИРЭА / СДО.
+        <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--ant-color-text-secondary)', lineHeight: 1.45 }}>
+          Выберите демо-профиль, чтобы сразу открыть кабинет, или войдите через аккаунт РТУ МИРЭА.
         </p>
 
         {/* Auth mode tabs */}
@@ -235,19 +244,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             }}
           >
             <KeyOutlined />
-            <span>SDO Session</span>
+            <span>Сессия СДО</span>
           </button>
         </div>
 
         {errorMsg && (
-          <div className="pulse-alert-error" role="alert">
+          <div
+            className={challenge?.challengeId ? 'pulse-alert-info' : 'pulse-alert-error'}
+            role="alert"
+            style={challenge?.challengeId ? { marginTop: 0, marginBottom: 12, display: 'block' } : undefined}
+          >
             <div style={{ fontWeight: 500 }}>{errorMsg}</div>
-            {challenge && (
+            {challenge && !challenge.challengeId && (
               <div style={{ marginTop: 6, fontSize: 12, opacity: 0.9 }}>
                 <div>
                   Требуется подтверждение ({challenge.kind}): {challenge.message}
                 </div>
-                {challenge.actionUrl && !challenge.challengeId && (
+                {challenge.actionUrl && (
                   <a
                     href={challenge.actionUrl}
                     target="_blank"
@@ -269,7 +282,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {loadingAccounts ? (
               <div className="empty-day-card" style={{ padding: 24 }}>
                 <LoadingOutlined style={{ marginRight: 8 }} />
-                Загрузка демо-аккаунтов...
+                Загружаем демо-аккаунты…
               </div>
             ) : accountsError ? (
               <div className="pulse-alert-warning" style={{ marginBottom: 0 }}>
@@ -300,7 +313,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         {isBusy ? (
                           <>
                             <LoadingOutlined style={{ marginRight: 6 }} />
-                            Вход...
+                            Входим…
                           </>
                         ) : (
                           acc.groupTitle
@@ -326,13 +339,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {tab === 'mirea' && challenge?.challengeId && (
           <form onSubmit={handle2FASubmit} className="auth-form">
             <label className="auth-field-label">
-              <span>{challenge.kind === 'max_otp' ? 'Код из MAX' : challenge.kind === 'email_code' ? 'Код из электронной почты' : 'Код подтверждения (OTP)'}</span>
+              <span>Код подтверждения из письма или приложения</span>
               <input
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 className="pulse-input"
-                placeholder={challenge.kind === 'max_otp' ? 'Введите код из сообщения в MAX' : 'Введите код из письма или приложения...'}
+                placeholder="Например, 482910"
                 value={twoFACode}
                 onChange={(e) => setTwoFACode(e.target.value)}
                 disabled={submittingId !== null}
@@ -343,16 +356,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 className="pulse-btn pulse-btn-primary"
-                style={{ flex: 1, height: 38 }}
-                disabled={submittingId !== null}
+                style={{ flex: 1, height: 40 }}
+                disabled={submittingId !== null || !twoFACode.trim()}
               >
                 {submittingId === 'mirea_2fa' ? <LoadingOutlined /> : <SafetyCertificateOutlined />}
-                <span>{submittingId === 'mirea_2fa' ? 'Проверка кода...' : 'Подтвердить код'}</span>
+                <span>{submittingId === 'mirea_2fa' ? 'Проверяем код…' : 'Подтвердить код'}</span>
               </button>
               <button
                 type="button"
                 className="pulse-btn"
-                style={{ height: 38 }}
+                style={{ height: 40 }}
                 disabled={submittingId !== null}
                 onClick={() => {
                   setChallenge(null);
@@ -395,11 +408,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               className="pulse-btn pulse-btn-primary"
-              style={{ width: '100%', height: 38, marginTop: 4 }}
-              disabled={submittingId !== null}
+              style={{ width: '100%', height: 40, marginTop: 4 }}
+              disabled={submittingId !== null || !username.trim() || !password}
             >
               {submittingId === 'mirea' ? <LoadingOutlined /> : <LoginOutlined />}
-              <span>{submittingId === 'mirea' ? 'Проверка учётных данных...' : 'Войти через МИРЭА'}</span>
+              <span>{submittingId === 'mirea' ? 'Проверяем данные…' : 'Войти через МИРЭА'}</span>
             </button>
           </form>
         )}
@@ -407,20 +420,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Tab 3: MoodleSession cookie login */}
         {tab === 'sdo_session' && (
           <form onSubmit={handleSdoSessionSubmit} className="auth-form">
-            <div className="pulse-alert-info" style={{ marginTop: 0, marginBottom: 4, fontSize: 12 }}>
-              <SafetyCertificateOutlined style={{ fontSize: 16, flexShrink: 0 }} />
-              <span>
-                Укажите значение cookie <code>MoodleSession</code> с портала{' '}
-                <code>online-edu.mirea.ru</code> — система автоматически определит имя, учебную группу и
-                включит живую синхронизацию дедлайнов СДО.
-              </span>
+            <div className="pulse-alert-info auth-sdo-steps" style={{ marginTop: 0, marginBottom: 4, fontSize: 12 }}>
+              <SafetyCertificateOutlined style={{ fontSize: 16, flexShrink: 0, marginTop: 2 }} />
+              <div>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>Как получить токен сессии</div>
+                <ol className="auth-steps-list">
+                  <li>
+                    Откройте портал <strong>online-edu.mirea.ru</strong> и войдите в аккаунт.
+                  </li>
+                  <li>
+                    В инструментах разработчика откройте вкладку <strong>Application</strong> →{' '}
+                    <strong>Cookies</strong> и скопируйте значение <code>MoodleSession</code>.
+                  </li>
+                  <li>
+                    Вставьте его в поле ниже. Имя, учебная группа и дедлайны СДО подтянутся автоматически.
+                  </li>
+                </ol>
+              </div>
             </div>
             <label className="auth-field-label">
-              <span>MoodleSession</span>
+              <span>Значение MoodleSession</span>
               <input
                 type="password"
                 className="pulse-input"
-                placeholder="Вставьте токен MoodleSession..."
+                placeholder="Вставьте значение cookie"
                 value={moodleSession}
                 onChange={(e) => setMoodleSession(e.target.value)}
                 disabled={submittingId !== null}
@@ -429,14 +452,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               className="pulse-btn pulse-btn-primary"
-              style={{ width: '100%', height: 38, marginTop: 4 }}
-              disabled={submittingId !== null}
+              style={{ width: '100%', height: 40, marginTop: 4 }}
+              disabled={submittingId !== null || !moodleSession.trim()}
             >
               {submittingId === 'sdo_session' ? <LoadingOutlined /> : <KeyOutlined />}
               <span>
                 {submittingId === 'sdo_session'
-                  ? 'Проверка сессии СДО...'
-                  : 'Войти по MoodleSession'}
+                  ? 'Проверяем сессию…'
+                  : 'Войти по сессии СДО'}
               </span>
             </button>
           </form>

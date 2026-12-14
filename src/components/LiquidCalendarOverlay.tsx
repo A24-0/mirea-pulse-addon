@@ -38,8 +38,8 @@ import {
   toMskDateIso,
 } from '../utils/dateFormat';
 import { attachDeadlinesToLessons, formatDeadlinePoints } from '../utils/lessonDeadlines';
-import { GroupSearchPicker } from './GroupSearchPicker';
 import { LessonWithDeadlinesCard } from './LessonWithDeadlinesCard';
+import { LiquidNeckSelect } from './LiquidNeckSelect';
 
 export interface LiquidOrigin {
   x: number;
@@ -98,8 +98,8 @@ const MONTHS_RU = [
 
 const WEEKDAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 
-const CLOSE_DURATION_MS = 460;
-const REDUCED_CLOSE_DURATION_MS = 160;
+const CLOSE_DURATION_MS = 300;
+const REDUCED_CLOSE_DURATION_MS = 150;
 
 function toIsoDateUTC(date: Date): string {
   const y = date.getUTCFullYear();
@@ -204,7 +204,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
   scheduleError = null,
   onEnsureDateRange,
   activeGroup,
-  onChangeActiveGroup,
+  onChangeActiveGroup: _onChangeActiveGroup,
   calendarMode,
   onChangeCalendarMode,
   deadlinePeriod,
@@ -212,7 +212,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
   periodDays,
   periodDeadlines,
   calendarDeadlines,
-  undatedCount,
+  undatedCount: _undatedCount,
   deadlinesLoading = false,
   deadlinesError = null,
   onRetryDeadlines,
@@ -236,6 +236,13 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
   const closeTimerRef = useRef<number | null>(null);
   const raf1Ref = useRef<number | null>(null);
   const raf2Ref = useRef<number | null>(null);
+  const monthSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const sheetDragRef = useRef<{ startY: number; startTs: number; active: boolean }>({
+    startY: 0,
+    startTs: 0,
+    active: false,
+  });
+  const [dragOffsetY, setDragOffsetY] = useState(0);
 
   const todayIso = getTodayMskIso();
 
@@ -260,9 +267,11 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
         setViewMonth(parts[1] - 1);
       }
 
+      setDragOffsetY(0);
       setPhase('entering');
       setRendered(true);
     } else if (rendered) {
+      setDragOffsetY(0);
       setPhase('closing');
       const delay = prefersReducedMotion() ? REDUCED_CLOSE_DURATION_MS : CLOSE_DURATION_MS;
       closeTimerRef.current = window.setTimeout(() => {
@@ -429,93 +438,133 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
       sdoError.toLowerCase().includes('moodlesession') ||
       sdoError.toLowerCase().includes('авториз'));
 
+  const isOnToday = selectedDate === todayIso;
+
+  const handleTopbarTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    sheetDragRef.current = { startY: touch.clientY, startTs: performance.now(), active: true };
+  };
+
+  const handleTopbarTouchMove = (e: React.TouchEvent<HTMLElement>) => {
+    if (!sheetDragRef.current.active) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    const dy = touch.clientY - sheetDragRef.current.startY;
+    if (dy > 0) {
+      setDragOffsetY(Math.min(180, dy * 0.85));
+    } else {
+      setDragOffsetY(0);
+    }
+  };
+
+  const handleTopbarTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    if (!sheetDragRef.current.active) return;
+    const touch = e.changedTouches[0];
+    const dy = touch ? touch.clientY - sheetDragRef.current.startY : dragOffsetY;
+    const dt = Math.max(1, performance.now() - sheetDragRef.current.startTs);
+    const velocity = dy / dt;
+    sheetDragRef.current.active = false;
+    if (dy > 72 || (dy > 28 && velocity > 0.45)) {
+      setDragOffsetY(0);
+      onClose();
+    } else {
+      setDragOffsetY(0);
+    }
+  };
+
   const overlayStyle = {
     '--liquid-x': `${origin.x}px`,
     '--liquid-y': `${origin.y}px`,
     '--liquid-r': `${maxRadius}px`,
+    transform: dragOffsetY > 0 ? `translate3d(0, ${dragOffsetY.toFixed(1)}px, 0)` : undefined,
+    transition: dragOffsetY > 0 ? 'none' : undefined,
   } as React.CSSProperties;
 
   const overlayNode = (
     <div
       ref={overlayRef}
-      className={`liquid-cal-overlay is-${phase}`}
+      className={`liquid-cal-overlay is-${phase} ${dragOffsetY > 0 ? 'is-dragging' : ''}`}
       style={overlayStyle}
       role="dialog"
       aria-modal="true"
-      aria-label="Полноэкранный умный календарь"
+      aria-label="Календарь расписания и дедлайнов"
       data-testid="mobile-calendar-overlay"
     >
       {/* Organic water-wave ripple sheen expanding ahead of the fill */}
       <div className="liquid-cal-ripple" aria-hidden="true" />
 
-      {/* Sticky Top Bar */}
-      <header className="liquid-cal-topbar">
-        <div className="liquid-cal-topbar-left">
-          <GroupSearchPicker
-            variant="pill"
-            activeGroup={activeGroup}
-            onSelectGroup={onChangeActiveGroup}
-          />
-          <span
-            className={`liquid-cal-cache-pill ${cacheBadge.cls}`}
-            title={cacheBadge.title}
-            data-testid="calendar-cache-pill"
-          >
-            <span className="liquid-cal-cache-dot" aria-hidden="true" />
-            <span>{cacheBadge.label}</span>
-          </span>
+      {/* Sticky Liquid Glass Top Bar with Grabber & Swipe-Down to Dismiss */}
+      <header
+        className="liquid-cal-topbar"
+        onTouchStart={handleTopbarTouchStart}
+        onTouchMove={handleTopbarTouchMove}
+        onTouchEnd={handleTopbarTouchEnd}
+        onTouchCancel={() => {
+          sheetDragRef.current.active = false;
+          setDragOffsetY(0);
+        }}
+      >
+        <div className="liquid-cal-grabber-row" aria-hidden="true">
+          <span className="liquid-cal-grabber" />
         </div>
+        <div className="liquid-cal-topbar-row">
+          <div className="liquid-cal-topbar-left">
+            <span className="liquid-cal-topbar-title">Календарь</span>
+            <span className="lesson-pair-pill">{activeGroup}</span>
+            <span
+              className={`liquid-cal-cache-pill ${cacheBadge.cls}`}
+              title={cacheBadge.title}
+              data-testid="calendar-cache-pill"
+            >
+              <span className="liquid-cal-cache-dot" aria-hidden="true" />
+              <span>{cacheBadge.label}</span>
+            </span>
+          </div>
 
-        <button
-          type="button"
-          className="liquid-cal-close-btn"
-          aria-label="Закрыть календарь"
-          data-testid="mobile-calendar-close"
-          onClick={onClose}
-        >
-          <CloseOutlined />
-        </button>
+          <button
+            type="button"
+            className="liquid-cal-close-btn"
+            aria-label="Закрыть календарь"
+            data-testid="mobile-calendar-close"
+            onClick={onClose}
+          >
+            <CloseOutlined />
+          </button>
+        </div>
       </header>
 
       {/* Scrollable Body */}
       <div className="liquid-cal-scroll">
-        {/* Mode Segmented Toggle */}
-        <div className="liquid-cal-mode-wrap">
-          <div
-            className="pulse-mode-segmented liquid-cal-mode-segmented"
-            role="group"
-            aria-label="Режим отображения календаря"
-          >
-            <button
-              type="button"
-              className={`pulse-mode-seg-btn ${
-                calendarMode === 'schedule_and_deadlines' ? 'is-active' : ''
-              }`}
-              onClick={() => onChangeCalendarMode('schedule_and_deadlines')}
-            >
-              <CalendarOutlined />
-              <span>Расписание и дедлайны</span>
-            </button>
-            <button
-              type="button"
-              className={`pulse-mode-seg-btn ${
-                calendarMode === 'deadlines_only' ? 'is-active' : ''
-              }`}
-              onClick={() => onChangeCalendarMode('deadlines_only')}
-            >
-              <ClockCircleOutlined />
-              <span>Только дедлайны</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Full Month Calendar Grid Card */}
-        <section className="liquid-cal-grid-card" aria-label="Календарь месяца">
+        {/* Full Month Calendar Grid Card (supports horizontal month swipe) */}
+        <section
+          className="liquid-cal-grid-card"
+          aria-label="Календарь месяца"
+          onTouchStart={(e) => {
+            const t = e.touches[0];
+            if (t) monthSwipeStartRef.current = { x: t.clientX, y: t.clientY };
+          }}
+          onTouchEnd={(e) => {
+            const start = monthSwipeStartRef.current;
+            monthSwipeStartRef.current = null;
+            const t = e.changedTouches[0];
+            if (!start || !t) return;
+            const dx = t.clientX - start.x;
+            const dy = t.clientY - start.y;
+            if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+              if (dx < 0) {
+                handleNextMonth();
+              } else {
+                handlePrevMonth();
+              }
+            }
+          }}
+        >
           <div className="liquid-cal-month-bar">
             <div className="liquid-cal-month-nav">
               <button
                 type="button"
-                className="calendar-arrow-btn"
+                className="calendar-arrow-btn liquid-cal-arrow-btn"
                 aria-label="Предыдущий месяц"
                 onClick={handlePrevMonth}
               >
@@ -526,7 +575,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
               </h2>
               <button
                 type="button"
-                className="calendar-arrow-btn"
+                className="calendar-arrow-btn liquid-cal-arrow-btn"
                 aria-label="Следующий месяц"
                 onClick={handleNextMonth}
               >
@@ -536,7 +585,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
 
             <button
               type="button"
-              className="liquid-cal-today-btn"
+              className={`liquid-cal-today-btn ${isOnToday ? 'is-current' : ''}`}
               onClick={handleJumpToday}
             >
               Сегодня
@@ -681,9 +730,8 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                         <div className="lesson-card-top">
                           <div className="lesson-badges">
                             <span
-                              className={`deadline-kind-pill ${
-                                d.kind === 'quiz' ? 'is-quiz' : 'is-assign'
-                              }`}
+                              className={`deadline-kind-pill ${d.kind === 'quiz' ? 'is-quiz' : 'is-assign'
+                                }`}
                             >
                               {kindLabel}
                             </span>
@@ -761,8 +809,16 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                 <div className="empty-day-card">
                   Дедлайнов на {formatRuDate(selectedDate)} нет
                   <div style={{ fontSize: 12, marginTop: 6, opacity: 0.75 }}>
-                    Включён режим «Только дедлайны» — учебные пары скрыты
+                    Включён режим «Только дедлайны». Учебные пары скрыты.
                   </div>
+                  <button
+                    type="button"
+                    className="pulse-btn"
+                    style={{ marginTop: 10, height: 30, fontSize: 12 }}
+                    onClick={() => onChangeCalendarMode('schedule_and_deadlines')}
+                  >
+                    Показать пары
+                  </button>
                 </div>
               )}
             </>
@@ -785,7 +841,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                 {scheduleLoading && selectedLessons.length === 0 ? (
                   <div className="empty-day-card">
                     <LoadingOutlined style={{ marginRight: 8 }} />
-                    Загрузка расписания для {activeGroup}...
+                    Загружаем расписание для {activeGroup}…
                   </div>
                 ) : selectedLessons.length === 0 && selectedDayDeadlines.length === 0 ? (
                   <div className="empty-day-card">
@@ -848,9 +904,8 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                         <div className="lesson-card-top">
                           <div className="lesson-badges">
                             <span
-                              className={`deadline-kind-pill ${
-                                d.kind === 'quiz' ? 'is-quiz' : 'is-assign'
-                              }`}
+                              className={`deadline-kind-pill ${d.kind === 'quiz' ? 'is-quiz' : 'is-assign'
+                                }`}
                             >
                               {kindLabel}
                             </span>
@@ -892,60 +947,51 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
         {/* Period Deadlines Tabs (Today / 7d / 30d) */}
         <section className="liquid-cal-period-section" aria-label="Дедлайны по периодам">
           <div className="liquid-cal-period-head">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h3 className="liquid-cal-section-title">Ближайшие дедлайны</h3>
-              <span className="lesson-pair-pill">
-                {activeGroup} · {periodDeadlines.length}
-              </span>
-              {studentSummary && (
-                <span className="student-submitted-pill">
-                  <CheckCircleOutlined />
-                  <span>Сдано вами: {studentSummary.submittedCount}</span>
-                </span>
-              )}
-              {undatedCount > 0 && (
-                <span style={{ fontSize: 12, color: 'var(--ant-color-text-tertiary)' }}>
-                  Без даты: {undatedCount}
-                </span>
-              )}
+            <div className="deadlines-title-stack">
+              <div className="deadlines-title-line">
+                <h3 className="liquid-cal-section-title">Ближайшие дедлайны</h3>
+                <span className="deadlines-count-chip">{periodDeadlines.length}</span>
+              </div>
+              <div className="deadlines-meta-line">
+                {[
+                  activeGroup,
+                  studentSummary ? `Сдано ${studentSummary.submittedCount}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
             </div>
 
-            <button
-              type="button"
-              className="pulse-btn liquid-cal-sync-btn"
-              disabled={syncingSdo}
-              onClick={() => onSyncSdo()}
-            >
-              <SyncOutlined spin={syncingSdo} />
-              <span>{syncingSdo ? 'Синхронизация...' : 'СДО'}</span>
-            </button>
-          </div>
+            <div className="deadlines-mobile-actions">
+              <LiquidNeckSelect
+                value={deadlinePeriod}
+                options={periodTabs.map((t) => ({ id: t.id, label: t.label }))}
+                onChange={onChangeDeadlinePeriod}
+                ariaLabel="Период дедлайнов"
+                testId="calendar-period-neck-select"
+              />
 
-          <div
-            className="pulse-mode-segmented liquid-cal-period-tabs"
-            role="tablist"
-            aria-label="Период дедлайнов"
-          >
-            {periodTabs.map((tab) => (
               <button
-                key={tab.id}
                 type="button"
-                role="tab"
-                aria-selected={deadlinePeriod === tab.id}
-                className={`pulse-mode-seg-btn ${deadlinePeriod === tab.id ? 'is-active' : ''}`}
-                onClick={() => onChangeDeadlinePeriod(tab.id)}
+                className="pulse-btn deadlines-sync-btn liquid-cal-sync-btn"
+                disabled={syncingSdo}
+                aria-label={syncingSdo ? 'Обновляем СДО' : 'Обновить СДО'}
+                title={syncingSdo ? 'Обновляем СДО' : 'Обновить СДО'}
+                onClick={() => onSyncSdo()}
               >
-                {tab.label}
+                <SyncOutlined spin={syncingSdo} />
+                <span className="deadlines-sync-label">
+                  {syncingSdo ? 'Обновляем…' : 'Обновить СДО'}
+                </span>
               </button>
-            ))}
+            </div>
           </div>
 
           {lastSyncResult && !sdoError && (
-            <div className="deadlines-sync-banner" style={{ marginTop: 10, marginBottom: 0 }}>
-              <CheckCircleOutlined style={{ color: '#49aa19' }} />
+            <div className="deadlines-sync-banner" role="status" style={{ marginTop: 10, marginBottom: 0 }}>
+              <CheckCircleOutlined style={{ color: '#52c41a', flexShrink: 0 }} />
               <span>
-                Синхронизировано: <strong>{lastSyncResult.syncedActivities}</strong> (выровнено{' '}
-                {lastSyncResult.alignedCount})
+                СДО обновлено · загружено заданий: <strong>{lastSyncResult.syncedActivities}</strong>
               </span>
             </div>
           )}
@@ -1004,7 +1050,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
             ) : deadlinesLoading ? (
               <div className="empty-day-card" style={{ padding: 20 }}>
                 <LoadingOutlined style={{ marginRight: 8 }} />
-                Загрузка дедлайнов...
+                Загружаем дедлайны…
               </div>
             ) : periodDeadlines.length === 0 ? (
               <div className="empty-day-card" style={{ padding: 20 }}>
@@ -1034,9 +1080,8 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                     <div className="lesson-card-top">
                       <div className="lesson-badges">
                         <span
-                          className={`deadline-kind-pill ${
-                            d.kind === 'quiz' ? 'is-quiz' : 'is-assign'
-                          }`}
+                          className={`deadline-kind-pill ${d.kind === 'quiz' ? 'is-quiz' : 'is-assign'
+                            }`}
                         >
                           {kindLabel}
                         </span>

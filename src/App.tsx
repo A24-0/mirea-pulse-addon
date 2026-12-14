@@ -6,7 +6,6 @@ import {
   LoginOutlined,
   LogoutOutlined,
   PushpinOutlined,
-  ScanOutlined,
   SwapOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -29,6 +28,7 @@ import { DigitalPassView } from './components/DigitalPassView';
 import { DisciplinesView } from './components/DisciplinesView';
 import { GroupView } from './components/GroupView';
 import { LessonDetailView } from './components/LessonDetailView';
+import { LiquidTabBar } from './components/LiquidTabBar';
 import { MapView } from './components/MapView';
 import { MyScheduleView } from './components/MyScheduleView';
 import { NotificationsView } from './components/NotificationsView';
@@ -228,6 +228,13 @@ export function App() {
   const [syncingSdo, setSyncingSdo] = useState(false);
   const [sdoError, setSdoError] = useState<string | null>(null);
   const [lastSyncResult, setLastSyncResult] = useState<SyncResult | null>(null);
+
+  // Auto-dismiss transient SDO sync confirmation (M3 Snackbar / Apple HIG feedback)
+  useEffect(() => {
+    if (!lastSyncResult) return;
+    const timer = window.setTimeout(() => setLastSyncResult(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [lastSyncResult]);
   const deadlinesSeqRef = useRef(0);
 
   // Local UI preferences
@@ -249,11 +256,9 @@ export function App() {
   );
 
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
-  const [mobileQuickMenuOpen, setMobileQuickMenuOpen] = useState(false);
   const [breadcrumbMenuOpen, setBreadcrumbMenuOpen] = useState(false);
 
   const quickMenuRef = useRef<HTMLLIElement | null>(null);
-  const mobileQuickRef = useRef<HTMLDivElement | null>(null);
   const breadcrumbMenuRef = useRef<HTMLDivElement | null>(null);
 
   const scheduleByDate = useMemo(
@@ -297,8 +302,10 @@ export function App() {
     let active = true;
     const bootstrap = async () => {
       setLoadingAccounts(true);
+      let serverHasSession = false;
       try {
         const accRes = await getAuthAccounts();
+        serverHasSession = Boolean(accRes.authenticated);
         if (active) {
           setDemoAccounts(accRes.accounts || []);
           setAccountsError(null);
@@ -314,7 +321,7 @@ export function App() {
       }
 
       const token = getStoredSessionToken();
-      if (!token) {
+      if (!token && !serverHasSession) {
         if (active) {
           setAuthUser(null);
           setPreferences(null);
@@ -326,18 +333,24 @@ export function App() {
       }
 
       try {
+        // Restore session from either localStorage Bearer OR HttpOnly pulse_session cookie.
         const me = await getMe();
         if (active) {
           setAuthUser(me.user);
           setPreferences(me.preferences);
           setAuthModalOpen(false);
         }
-      } catch {
+      } catch (err) {
         if (active) {
-          setAuthUser(null);
-          setPreferences(null);
-          setStudentSummary(null);
-          setAuthModalOpen(true);
+          const isAuthRejected = err instanceof ApiError && err.status === 401;
+          const hasStoredToken = Boolean(getStoredSessionToken());
+          // Only force login modal when unauthenticated (401) or no stored session exists.
+          if (isAuthRejected || !hasStoredToken) {
+            setAuthUser(null);
+            setPreferences(null);
+            setStudentSummary(null);
+            setAuthModalOpen(true);
+          }
         }
       } finally {
         if (active) setAuthChecked(true);
@@ -638,9 +651,6 @@ export function App() {
       const node = e.target as Node;
       if (quickMenuRef.current && !quickMenuRef.current.contains(node)) {
         setQuickMenuOpen(false);
-      }
-      if (mobileQuickRef.current && !mobileQuickRef.current.contains(node)) {
-        setMobileQuickMenuOpen(false);
       }
       if (breadcrumbMenuRef.current && !breadcrumbMenuRef.current.contains(node)) {
         setBreadcrumbMenuOpen(false);
@@ -1152,8 +1162,8 @@ export function App() {
 
             <div className="m-breadcrumb-trail">
               {(breadcrumbs.length > 1 &&
-              (breadcrumbs.length > 2 ||
-                breadcrumbs[breadcrumbs.length - 1].label.length > 24)
+                (breadcrumbs.length > 2 ||
+                  breadcrumbs[breadcrumbs.length - 1].label.length > 24)
                 ? [breadcrumbs[breadcrumbs.length - 1]]
                 : breadcrumbs
               ).map((b) => (
@@ -1187,96 +1197,35 @@ export function App() {
 
         <main className={`m-main ${isMapPage ? 'is-map-page' : ''}`}>{renderContent()}</main>
 
-        <div className="m-tabbar-wrap">
-          {scannerInNav && <div className="m-tabbar-arch" aria-hidden="true" />}
-
-          <nav
-            className={`m-tabbar ${scannerInNav ? 'has-fab' : 'no-fab'}`}
-            aria-label="Нижнее меню"
-          >
-            <button
-              type="button"
-              className={`m-tab-item ${activeTab === 'lessons' ? 'is-active' : ''}`}
-              aria-label="Мои занятия"
-              onClick={() => navigate(`/lessons/visiting-logs?date=${selectedDate}`)}
-            >
-              <BookOutlined />
-            </button>
-
-            <button
-              type="button"
-              className={`m-tab-item ${activeTab === 'services' ? 'is-active' : ''}`}
-              aria-label="Сервисы"
-              onClick={() => navigate('/services')}
-            >
-              <AppstoreOutlined />
-            </button>
-
-            {scannerInNav && (
-              <div className="m-tab-fab-slot">
-                <button
-                  type="button"
-                  className={`m-qr-fab ${isScannerRoute ? 'is-active' : ''}`}
-                  aria-label="QR-сканер"
-                  onClick={() => navigate('/scanner')}
-                >
-                  <ScanOutlined />
-                </button>
-              </div>
-            )}
-
-            <div ref={mobileQuickRef} className="m-tab-quick-host">
-              <button
-                type="button"
-                className={`m-tab-item ${activeTab === 'quick' ? 'is-active' : ''}`}
-                aria-label="Выбрать сервис для быстрого доступа"
-                onClick={() => navigate(activeQuickService.path)}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setMobileQuickMenuOpen((v) => !v);
-                }}
-              >
-                {activeQuickService.icon}
-              </button>
-
-              {mobileQuickMenuOpen && (
-                <div className="m-quick-pop">
-                  <div className="header-quick-dropdown-label">Быстрый доступ</div>
-                  {QUICK_SERVICES.map((srv) => (
-                    <button
-                      key={srv.id}
-                      type="button"
-                      className={`profile-pop-item ${quickServiceId === srv.id ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setQuickServiceId(srv.id);
-                        setMobileQuickMenuOpen(false);
-                        navigate(srv.path);
-                      }}
-                    >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                        {srv.icon}
-                        <span>{srv.title}</span>
-                      </span>
-                      {quickServiceId === srv.id && <CheckOutlined style={{ fontSize: 12 }} />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              className={`m-tab-item ${activeTab === 'settings' ? 'is-active' : ''}`}
-              aria-label="Профиль"
-              onClick={() => navigate('/settings')}
-            >
-              <span className="m-tab-icon-badge-wrap">
-                <UserOutlined />
-                {unreadNotificationsCount > 0 && <span className="m-tab-red-dot" />}
-              </span>
-            </button>
-          </nav>
-        </div>
+        <LiquidTabBar
+          activeTab={isScannerRoute ? 'scanner' : activeTab}
+          scannerInNav={scannerInNav}
+          unreadNotificationsCount={unreadNotificationsCount}
+          activeQuickService={activeQuickService}
+          quickServices={QUICK_SERVICES}
+          quickServiceId={quickServiceId}
+          onSelectTab={(tab) => {
+            switch (tab) {
+              case 'lessons':
+                navigate(`/lessons/visiting-logs?date=${selectedDate}`);
+                break;
+              case 'services':
+                navigate('/services');
+                break;
+              case 'scanner':
+                navigate('/scanner');
+                break;
+              case 'settings':
+                navigate('/settings');
+                break;
+            }
+          }}
+          onOpenQuickService={() => navigate(activeQuickService.path)}
+          onChangeQuickService={(srv) => {
+            setQuickServiceId(srv.id);
+            navigate(srv.path);
+          }}
+        />
 
         {authModalElement}
         {roadmapModalElement}

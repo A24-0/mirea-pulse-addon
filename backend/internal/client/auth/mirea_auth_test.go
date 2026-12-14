@@ -173,3 +173,86 @@ func TestLoginWithMoodleSessionDetectsGroupFromUserEditFallback(t *testing.T) {
 		t.Fatalf("unexpected profile outcome: %+v", out)
 	}
 }
+
+func TestSubmit2FACodeEmailSendsLoginTrue(t *testing.T) {
+	var sdoURL string
+	var ssoURL string
+	var gotLoginParam string
+	var gotEmailCode string
+
+	ssoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/realms/mirea/protocol/openid-connect/auth":
+			_, _ = w.Write([]byte(`<html><body><script>var kcContext={"pageId":"login.ftl","loginAction":"` + ssoURL + `/login-actions/authenticate"};</script></body></html>`))
+		case "/login-actions/authenticate":
+			_ = r.ParseForm()
+			if r.FormValue("username") == "email-2fa-user" {
+				_, _ = w.Write([]byte(`<html><body><script>var kcContext={"pageId":"email-code-form","loginAction":"` + ssoURL + `/login-actions/email-verify"};</script></body></html>`))
+				return
+			}
+			_, _ = w.Write([]byte(`<html><body><span class="kc-feedback-text">Invalid username or password.</span></body></html>`))
+		case "/login-actions/email-verify":
+			_ = r.ParseForm()
+			gotLoginParam = r.FormValue("login")
+			gotEmailCode = r.FormValue("emailCode")
+			// Real MIREA Keycloak reloads email-code-form if login=true is missing.
+			if gotLoginParam != "true" || gotEmailCode != "482910" {
+				_, _ = w.Write([]byte(`<html><body><script>var kcContext={"pageId":"email-code-form","loginAction":"` + ssoURL + `/login-actions/email-verify"};</script></body></html>`))
+				return
+			}
+			_, _ = w.Write([]byte(`<html><body><form action="` + sdoURL + `/auth/oidc/" method="post"><input type="hidden" name="code" value="email-oidc-ok" /><input type="hidden" name="state" value="s2" /></form></body></html>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ssoSrv.Close()
+	ssoURL = ssoSrv.URL
+
+	sdoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth/oidc/":
+			if r.Method == http.MethodGet {
+				http.Redirect(w, r, ssoURL+"/realms/mirea/protocol/openid-connect/auth", http.StatusFound)
+				return
+			}
+			http.SetCookie(w, &http.Cookie{Name: "MoodleSession", Value: "email-2fa-session", Path: "/"})
+			http.Redirect(w, r, "/my/", http.StatusFound)
+		case "/my/":
+			ck, err := r.Cookie("MoodleSession")
+			if err != nil || ck.Value != "email-2fa-session" {
+				http.Redirect(w, r, "/login/index.php", http.StatusFound)
+				return
+			}
+			_, _ = w.Write([]byte(`<html><body><div class="usertext">Петров Алексей Игоревич (ЭФБО-13-24)</div></body></html>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer sdoSrv.Close()
+	sdoURL = sdoSrv.URL
+
+	cfg := config.Load()
+	cfg.MireaSdoBase = sdoURL
+	cfg.MireaSsoBase = ssoURL
+	c := NewClient(cfg)
+
+	_, err := c.LoginWithCredentials(context.Background(), "email-2fa-user", "secret")
+	if !errors.Is(err, domain.Err2FARequired) {
+		t.Fatalf("expected Err2FARequired, got: %v", err)
+	}
+	var authErr *domain.AuthError
+	if !errors.As(err, &authErr) || authErr.Challenge == nil || authErr.Challenge.ChallengeID == "" {
+		t.Fatalf("expected structured challengeId, got: %v", err)
+	}
+
+	out, err := c.Submit2FACode(context.Background(), authErr.Challenge.ChallengeID, "482910")
+	if err != nil {
+		t.Fatalf("expected email 2FA completion success, got: %v", err)
+	}
+	if gotLoginParam != "true" || gotEmailCode != "482910" {
+		t.Fatalf("expected login=true & emailCode=482910, got login=%q emailCode=%q", gotLoginParam, gotEmailCode)
+	}
+	if out.MoodleSession != "email-2fa-session" || out.GroupTitle != "ЭФБО-13-24" {
+		t.Fatalf("unexpected outcome after email 2FA: %+v", out)
+	}
+}

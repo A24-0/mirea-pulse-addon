@@ -95,9 +95,10 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
 
               <button
                 type="button"
-                className="pulse-btn pulse-btn-icon is-selected-btn"
+                className={`pulse-btn pulse-btn-icon ${controlFilter !== 'ALL' ? 'is-selected-btn' : ''}`}
                 style={{ width: 38, height: 38, borderRadius: 10 }}
-                aria-label="Фильтр"
+                aria-label={`Фильтр по контролю: ${controlFilter === 'ALL' ? 'все' : controlFilter}`}
+                title={`Фильтр: ${controlFilter === 'ALL' ? 'Все' : controlFilter}`}
                 onClick={() =>
                   setControlFilter((f) => (f === 'ALL' ? 'ЗАЧ' : f === 'ЗАЧ' ? 'ЭКЗ' : 'ALL'))
                 }
@@ -131,13 +132,13 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
 
             <button
               type="button"
-              className="pulse-btn"
+              className={`pulse-btn ${controlFilter !== 'ALL' ? 'is-selected-btn' : ''}`}
               onClick={() =>
                 setControlFilter((f) => (f === 'ALL' ? 'ЗАЧ' : f === 'ЗАЧ' ? 'ЭКЗ' : 'ALL'))
               }
             >
               <FilterOutlined />
-              <span>{controlFilter === 'ALL' ? 'Все' : controlFilter}</span>
+              <span>{controlFilter === 'ALL' ? 'Контроль: все' : `Контроль: ${controlFilter}`}</span>
             </button>
           </div>
         </div>
@@ -148,7 +149,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
           <input
             type="text"
             className="pulse-input"
-            placeholder="Введите название дисциплины..."
+            placeholder="Поиск дисциплины"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

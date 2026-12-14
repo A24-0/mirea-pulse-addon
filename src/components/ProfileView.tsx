@@ -1142,17 +1142,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <CloseOutlined />
               </button>
             </div>
-            <p style={{ margin: '0 0 16px', color: 'var(--ant-color-text-secondary)', fontSize: 14 }}>
-              Текущая сессия будет завершена. Вы также можете сбросить локальные настройки интерфейса.
+            <p style={{ margin: '0 0 16px', color: 'var(--ant-color-text-secondary)', fontSize: 14, lineHeight: 1.5 }}>
+              Вы выйдете из аккаунта на этом устройстве. Если нужно очистить тему, выбранную группу и фильтры, сбросьте настройки интерфейса.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="pulse-btn"
-                onClick={() => setLogoutConfirmOpen(false)}
-              >
-                Отмена
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="pulse-btn"
@@ -1163,17 +1156,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               >
                 Сбросить настройки
               </button>
-              <button
-                type="button"
-                className="pulse-btn"
-                style={{ backgroundColor: '#dc4446', borderColor: '#dc4446', color: '#fff' }}
-                onClick={async () => {
-                  setLogoutConfirmOpen(false);
-                  await onLogout();
-                }}
-              >
-                Выйти
-              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="pulse-btn"
+                  onClick={() => setLogoutConfirmOpen(false)}
+                >
+                  Отмена
+                </button>
+                <button
+                  type="button"
+                  className="pulse-btn pulse-btn-danger"
+                  onClick={async () => {
+                    setLogoutConfirmOpen(false);
+                    await onLogout();
+                  }}
+                >
+                  Выйти
+                </button>
+              </div>
             </div>
           </div>
         </div>
