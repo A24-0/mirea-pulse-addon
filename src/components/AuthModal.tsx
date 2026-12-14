@@ -326,13 +326,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {tab === 'mirea' && challenge?.challengeId && (
           <form onSubmit={handle2FASubmit} className="auth-form">
             <label className="auth-field-label">
-              <span>Код подтверждения (почта / OTP)</span>
+              <span>{challenge.kind === 'max_otp' ? 'Код из MAX' : challenge.kind === 'email_code' ? 'Код из электронной почты' : 'Код подтверждения (OTP)'}</span>
               <input
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 className="pulse-input"
-                placeholder="Введите код из письма или приложения..."
+                placeholder={challenge.kind === 'max_otp' ? 'Введите код из сообщения в MAX' : 'Введите код из письма или приложения...'}
                 value={twoFACode}
                 onChange={(e) => setTwoFACode(e.target.value)}
                 disabled={submittingId !== null}

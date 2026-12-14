@@ -35,6 +35,8 @@ type pendingChallenge struct {
 	httpClient *http.Client
 	actionURL  string
 	kind       string
+	fields     map[string]string
+	referer    string
 	expiresAt  time.Time
 }
 
@@ -283,14 +285,21 @@ func (c *Client) Submit2FACode(ctx context.Context, challengeID, code string) (d
 	}
 
 	form := url.Values{}
+	for key, value := range ch.fields {
+		form.Set(key, value)
+	}
 	switch ch.kind {
 	case "email_code":
 		form.Set("emailCode", trimmedCode)
+		form.Set("login", "true")
+	case "max_otp":
+		form.Set("code", trimmedCode)
+		form.Set("login", "true")
 	default:
 		form.Set("otp", trimmedCode)
 	}
 
-	respBody, respURL, status, err := c.doRequest(ctx, ch.httpClient, http.MethodPost, ch.actionURL, form, ch.actionURL)
+	respBody, respURL, status, err := c.doRequest(ctx, ch.httpClient, http.MethodPost, ch.actionURL, form, ch.referer)
 	if err != nil {
 		return domain.MireaAuthOutcome{}, &domain.AuthError{
 			Code:    "ERR_UPSTREAM_UNAVAILABLE",
@@ -358,11 +367,16 @@ func (c *Client) finishKeycloakFlow(ctx context.Context, httpClient *http.Client
 	// Detect 2FA / OTP / Email / QR challenge.
 	if twoFA := detect2FAChallenge(respBody, respURL); twoFA != nil {
 		if twoFA.ActionURL != "" {
-			twoFA.ChallengeID = c.savePendingChallenge(httpClient, twoFA.ActionURL, twoFA.Kind)
+			_, fields := extractKeycloakLoginForm(respBody, respURL)
+			twoFA.ChallengeID = c.savePendingChallenge(httpClient, twoFA.ActionURL, twoFA.Kind, fields, respURL.String())
+		}
+		message := twoFA.Message
+		if upstreamError := extractKeycloakError(respBody); upstreamError != "" {
+			message = upstreamError
 		}
 		return domain.MireaAuthOutcome{}, &domain.AuthError{
 			Code:      "ERR_2FA_REQUIRED",
-			Message:   twoFA.Message,
+			Message:   message,
 			Cause:     domain.Err2FARequired,
 			Challenge: twoFA,
 		}
@@ -390,7 +404,7 @@ func (c *Client) finishKeycloakFlow(ctx context.Context, httpClient *http.Client
 	return c.fetchProfileWithClient(ctx, httpClient, cookieVal, domain.AuthSourceMirea)
 }
 
-func (c *Client) savePendingChallenge(httpClient *http.Client, actionURL, kind string) string {
+func (c *Client) savePendingChallenge(httpClient *http.Client, actionURL, kind string, fields map[string]string, referer string) string {
 	buf := make([]byte, 16)
 	_, _ = rand.Read(buf)
 	id := hex.EncodeToString(buf)
@@ -399,6 +413,8 @@ func (c *Client) savePendingChallenge(httpClient *http.Client, actionURL, kind s
 		httpClient: httpClient,
 		actionURL:  actionURL,
 		kind:       kind,
+		fields:     fields,
+		referer:    referer,
 		expiresAt:  time.Now().Add(5 * time.Minute),
 	}
 	c.mu.Unlock()
