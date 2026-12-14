@@ -232,30 +232,19 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
   const [viewYear, setViewYear] = useState(initialParts[0] || 2026);
   const [viewMonth, setViewMonth] = useState((initialParts[1] || 12) - 1);
 
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const raf1Ref = useRef<number | null>(null);
   const raf2Ref = useRef<number | null>(null);
 
   const todayIso = getTodayMskIso();
 
-  // Compute radial expansion distance & drive liquid-fill enter/exit lifecycle
+  // Compute radial expansion distance & drive liquid-fill mount/unmount lifecycle
   useEffect(() => {
-    const clearPending = () => {
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
-      }
-      if (raf1Ref.current !== null) {
-        window.cancelAnimationFrame(raf1Ref.current);
-        raf1Ref.current = null;
-      }
-      if (raf2Ref.current !== null) {
-        window.cancelAnimationFrame(raf2Ref.current);
-        raf2Ref.current = null;
-      }
-    };
-
-    clearPending();
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
 
     if (open) {
       const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
@@ -271,14 +260,8 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
         setViewMonth(parts[1] - 1);
       }
 
-      setRendered(true);
       setPhase('entering');
-
-      raf1Ref.current = window.requestAnimationFrame(() => {
-        raf2Ref.current = window.requestAnimationFrame(() => {
-          setPhase('open');
-        });
-      });
+      setRendered(true);
     } else if (rendered) {
       setPhase('closing');
       const delay = prefersReducedMotion() ? REDUCED_CLOSE_DURATION_MS : CLOSE_DURATION_MS;
@@ -288,9 +271,47 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
       }, delay);
     }
 
-    return clearPending;
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, origin.x, origin.y]);
+
+  // Trigger enter transition ONLY after overlay DOM node is actually mounted & painted
+  useEffect(() => {
+    if (!rendered || !open) return;
+
+    const clearRafs = () => {
+      if (raf1Ref.current !== null) {
+        window.cancelAnimationFrame(raf1Ref.current);
+        raf1Ref.current = null;
+      }
+      if (raf2Ref.current !== null) {
+        window.cancelAnimationFrame(raf2Ref.current);
+        raf2Ref.current = null;
+      }
+    };
+
+    clearRafs();
+
+    // Force browser to commit initial `is-entering` styles (clip-path: circle(0px ...))
+    const el = overlayRef.current;
+    if (el) {
+      void el.getBoundingClientRect();
+      void window.getComputedStyle(el).clipPath;
+    }
+
+    raf1Ref.current = window.requestAnimationFrame(() => {
+      raf2Ref.current = window.requestAnimationFrame(() => {
+        setPhase('open');
+      });
+    });
+
+    return clearRafs;
+  }, [rendered, open]);
 
   // Lock body scroll while overlay is mounted
   useEffect(() => {
@@ -416,6 +437,7 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
 
   const overlayNode = (
     <div
+      ref={overlayRef}
       className={`liquid-cal-overlay is-${phase}`}
       style={overlayStyle}
       role="dialog"
