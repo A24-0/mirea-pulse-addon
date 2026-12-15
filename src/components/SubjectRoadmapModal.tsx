@@ -1,3 +1,4 @@
+import { Study } from './Study';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckOutlined, CloseOutlined, ExportOutlined, LoadingOutlined } from '@ant-design/icons';
@@ -177,6 +178,13 @@ export function SubjectRoadmapModal({
           )}
         </header>
         <div className="compact-roadmap-content">
+          {data && userId && (
+            <Study
+              key={userId + ':' + data.subjectId}
+              user={userId}
+              course={data.courseId || data.nodes[0]?.courseId || Number(data.subjectId)}
+            />
+          )}
           {loading && (
             <div className="compact-roadmap-state" role="status">
               <LoadingOutlined /> Загружаем работы…

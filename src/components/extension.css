@@ -1,0 +1,170 @@
+.px-box {
+  --px-accent: var(--ant-color-primary, #2671cf);
+  --px-tint: color-mix(in srgb, var(--px-accent) 9%, transparent);
+  --px-line: var(--ant-color-border-secondary, #879bb044);
+  margin: 14px 0;
+  border-radius: 16px;
+  border: 1px solid var(--px-line);
+  background: var(--ant-color-bg-container);
+  color: var(--ant-color-text);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.px-box button,
+.px-box input,
+.px-box select {
+  font: inherit;
+  color: inherit;
+  border-radius: 10px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--px-line);
+}
+.px-box button,
+.px-box input:not([type='checkbox'], [type='radio']),
+.px-box select {
+  padding: 9px 13px;
+  min-height: 40px;
+}
+.px-box button {
+  cursor: pointer;
+  font-weight: 550;
+}
+.px-box button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.px-box button:hover:not(:disabled),
+.px-box button[aria-pressed='true'],
+.px-box .px-me,
+.px-box .px-option:has(:checked) {
+  background: var(--px-tint);
+  color: var(--px-accent);
+}
+.px-box .px-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 16px;
+  text-align: left;
+}
+.px-head > .anticon:first-child {
+  color: var(--px-accent);
+  font-size: 18px;
+}
+.px-head > .anticon:last-child {
+  margin-left: auto;
+  font-size: 12px;
+}
+.px-body,
+.px-review,
+.px-box .px-topic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  text-align: left;
+}
+.px-body {
+  padding: 10px 16px 16px;
+}
+.px-body .px-body {
+  padding: 0;
+}
+.px-box small {
+  display: block;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+.px-box .px-main {
+  color: white;
+  background: #1966bf;
+  border-color: #1966bf;
+}
+.px-box a {
+  color: var(--px-accent);
+}
+.px-row,
+.px-box label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.px-row > input,
+.px-row > select,
+.px-row > label {
+  flex: 1 1 155px;
+}
+.px-row input[type='checkbox'],
+.px-option input {
+  accent-color: var(--px-accent);
+  width: 18px;
+  height: 18px;
+}
+.px-task,
+.px-review {
+  padding: 12px 0;
+  border-top: 1px solid var(--px-line);
+}
+.px-task strong,
+.px-box [role='alert'] {
+  color: var(--ant-color-error, #d95840);
+}
+.px-place {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 10px;
+}
+.px-log {
+  max-height: 300px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overscroll-behavior: contain;
+}
+.px-log > div,
+.px-option {
+  border-radius: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--px-line);
+}
+.px-option {
+  cursor: pointer;
+}
+.px-log > div {
+  align-self: flex-start;
+  max-width: 85%;
+  white-space: pre-wrap;
+}
+.px-log .px-me {
+  align-self: flex-end;
+}
+@media (max-width: 600px) {
+  .px-body {
+    padding: 8px 10px 12px;
+  }
+  .px-box .px-head {
+    padding: 12px;
+  }
+  .px-row > button {
+    flex: auto;
+  }
+  .px-row > input,
+  .px-row > select {
+    flex-basis: 100%;
+  }
+  .px-box button {
+    min-height: 44px;
+  }
+}

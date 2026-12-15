@@ -282,3 +282,9 @@ export async function getSubjectRoadmap(params: {
     clearAuthOn401: false,
   });
 }
+
+export function getStudyMaterials(course: number) {
+  return request<{ demo: boolean; items: import('../components/questions').Material[] }>(
+    '/api/subjects/study?course=' + course,
+  );
+}
