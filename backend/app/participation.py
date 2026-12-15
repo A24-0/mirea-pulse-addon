@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 
+from .community import member
 from .db import connection
 from .roles import staff, student
 
@@ -8,7 +9,7 @@ router = APIRouter()
 
 
 @router.post("/events/{event_id}/participation")
-def join(event_id: str, user=Depends(student), db=Depends(connection)):
+def join(event_id: str, user=Depends(member), db=Depends(connection)):
     p = dict(id=event_id, user=user)
     active = db.scalar(text("SELECT ends_at>now() FROM events WHERE id=:id"), p)
     if active is None:

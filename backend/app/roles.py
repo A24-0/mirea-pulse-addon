@@ -6,7 +6,7 @@ import httpx
 from fastapi import Cookie, Header, HTTPException
 
 
-def identity(token, role, authorization=None, session=None):
+def identity(token, role, authorization=None, session=None, profile=False):
     origin = os.getenv("PULSE_AUTH_ORIGIN")
     if origin:
         if not session and not (authorization and authorization.startswith("Bearer ")):
@@ -26,7 +26,7 @@ def identity(token, role, authorization=None, session=None):
             allowed = {"staff": ("officer",), "student": ("student", "starosta")}
             if user["role"] not in allowed[role]:
                 raise HTTPException(403, "Нет доступа")
-            return user["id"]
+            return user if profile else user["id"]
         except (httpx.HTTPError, KeyError, ValueError, TypeError):
             raise HTTPException(503, "Сервис профилей недоступен")
     if os.getenv("PULSE_DEMO") == "1" and token == f"demo-{role}":

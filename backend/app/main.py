@@ -7,6 +7,7 @@ from starlette.staticfiles import StaticFiles
 
 from .cancellation import router as cancellation
 from .certificates import router as certificates
+from .community import router as community
 from .db import connection
 from .events import router as events
 from .participation import router as participation
@@ -21,6 +22,7 @@ def health(db=Depends(connection)):
     return {"ok": db.scalar(text("select 1")) == 1}
 
 
+app.include_router(community, prefix="/api")
 app.include_router(events, prefix="/api")
 app.include_router(participation, prefix="/api")
 app.include_router(recommendations, prefix="/api")

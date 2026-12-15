@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
     define: { __PULSE_SHARED__: JSON.stringify(mode !== 'standalone') },
     server: {
       proxy: {
-        '^/api/(events|me/(participations|milestones|certificates|recommendations)|staff/(notifications|certificates))(/|[?]|$)': {
+        '^/api/(events|community|me/(participations|milestones|certificates|recommendations)|staff/(notifications|certificates))(/|[?]|$)': {
           target: env.PULSE_EVENTS_TARGET || 'http://127.0.0.1:5194',
           changeOrigin: true,
         },

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from sqlalchemy import text
 
+from .community import member
 from .db import connection
 from .roles import student
 
@@ -14,7 +15,7 @@ formats = {
 
 
 @router.post("/events/{event_id}/certificates", status_code=201)
-def upload(event_id: str, file: UploadFile, user=Depends(student), db=Depends(connection)):
+def upload(event_id: str, file: UploadFile, user=Depends(member), db=Depends(connection)):
     p = dict(user=user, id=event_id)
     ended = db.scalar(
         text("""SELECT e.ends_at<=now() FROM participation p
