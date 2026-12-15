@@ -14,6 +14,7 @@ if [[ "${1:-}" = stop ]]; then
 fi
 if [[ ! -x .runtime/venv/bin/python ]]; then python3 -m venv .runtime/venv; fi
 source .runtime/venv/bin/activate
+source prepare-media.sh
 if ! cmp -s backend/requirements.txt .runtime/installed; then
  python -m pip install -r backend/requirements.txt
  cp backend/requirements.txt .runtime/installed
@@ -40,6 +41,9 @@ if [[ "${1:-}" = test ]]; then exec python -m pytest -q; fi
 alembic upgrade head
 export PULSE_AUTH_ORIGIN=http://127.0.0.1:8094
 python -m app.seed
+if [[ -n "${PULSE_EVENT_FEEDS:-}" ]]; then
+ python -m app.sources || echo "Часть источников недоступна, сохранены предыдущие данные" >&2
+fi
 cd "$root"
 (cd backend && go build -o ../.runtime/shared-api ./cmd/server)
 echo $$ > .runtime/api.pid
