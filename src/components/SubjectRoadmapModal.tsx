@@ -183,6 +183,7 @@ export function SubjectRoadmapModal({
               key={userId + ':' + data.subjectId}
               user={userId}
               course={data.courseId || data.nodes[0]?.courseId || Number(data.subjectId)}
+              subject={data.subjectName || subject}
             />
           )}
           {loading && (

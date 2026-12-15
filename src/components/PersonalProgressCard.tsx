@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ThunderboltOutlined, ReloadOutlined } from '@ant-design/icons';
-import { getPersonalGamification } from '../api/client';
+import * as apiClient from '../api/client';
 import { PersonalGamification } from '../types';
 import './PersonalProgressCard.css';
 
@@ -14,6 +14,7 @@ export function PersonalProgressCard({
   const [result, setResult] = useState<{
     userId: string;
     data?: PersonalGamification;
+    studyXp?: number;
     error?: string;
   } | null>(null);
   const [retry, setRetry] = useState(0);
@@ -22,9 +23,18 @@ export function PersonalProgressCard({
     const controller = new AbortController();
     let active = true;
     setResult(null);
-    getPersonalGamification(controller.signal)
-      .then((data) => {
-        if (active) setResult({ userId, data });
+    const fetchStudyXp =
+      'getStudyXp' in apiClient && typeof apiClient.getStudyXp === 'function'
+        ? apiClient.getStudyXp
+        : null;
+    const studyXpPromise = fetchStudyXp
+      ? fetchStudyXp(controller.signal)
+          .then((s) => s.studyXp || 0)
+          .catch(() => 0)
+      : Promise.resolve(0);
+    Promise.all([apiClient.getPersonalGamification(controller.signal), studyXpPromise])
+      .then(([data, studyXp]) => {
+        if (active) setResult({ userId, data, studyXp });
       })
       .catch(() => {
         if (active) setResult({ userId, error: 'Не удалось загрузить личный прогресс' });
@@ -34,9 +44,34 @@ export function PersonalProgressCard({
       controller.abort();
     };
   }, [userId, retry]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const onStudyXpUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ totalStudyXp?: number }>).detail;
+      if (typeof detail?.totalStudyXp === 'number') {
+        setResult((prev) =>
+          prev && prev.userId === userId && prev.data
+            ? { ...prev, studyXp: detail.totalStudyXp }
+            : prev
+        );
+      } else {
+        setRetry((value) => value + 1);
+      }
+    };
+    window.addEventListener('pulse:study-xp-updated', onStudyXpUpdated);
+    return () => window.removeEventListener('pulse:study-xp-updated', onStudyXpUpdated);
+  }, [userId]);
+
   if (!userId) return null;
   const current = result?.userId === userId ? result : null;
   const data = current?.data;
+  const studyXp = current?.studyXp ?? 0;
+  const xpPerLevel = data?.xpPerLevel || 100;
+  const totalXp = data ? data.totalXp + studyXp : 0;
+  const level = data ? (studyXp > 0 ? Math.floor(totalXp / xpPerLevel) + 1 : data.level) : 1;
+  const xpInLevel = data ? (studyXp > 0 ? totalXp % xpPerLevel : data.xpInLevel) : 0;
+  const xpRemaining = data ? (studyXp > 0 ? xpPerLevel - xpInLevel : data.xpRemaining) : xpPerLevel;
   return (
     <section
       className={`personal-progress ${compact ? 'is-compact' : ''}`}
@@ -62,10 +97,10 @@ export function PersonalProgressCard({
           <div className="personal-progress-row">
             <span className="personal-progress-level">
               <ThunderboltOutlined aria-hidden="true" />
-              <span>Уровень {data.level}</span>
+              <span>Уровень {level}</span>
             </span>
             <strong>
-              {data.totalXp} <span>XP всего</span>
+              {totalXp} <span>XP всего</span>
             </strong>
           </div>
           <div
@@ -73,16 +108,22 @@ export function PersonalProgressCard({
             role="progressbar"
             aria-label="XP до следующего уровня"
             aria-valuemin={0}
-            aria-valuemax={data.xpPerLevel}
-            aria-valuenow={data.xpInLevel}
+            aria-valuemax={xpPerLevel}
+            aria-valuenow={xpInLevel}
           >
-            <div style={{ width: `${(data.xpInLevel / data.xpPerLevel) * 100}%` }} />
+            <div style={{ width: `${(xpInLevel / xpPerLevel) * 100}%` }} />
           </div>
           <div className="personal-progress-caption">
             <span>
-              До уровня {data.level + 1}: {data.xpRemaining} XP
+              До уровня {level + 1}: {xpRemaining} XP
             </span>
-            <span>{data.dataSource === 'demo' ? 'Демо-профиль' : 'За сдачи вовремя'}</span>
+            <span>
+              {studyXp > 0
+                ? `Сдачи: ${data.totalXp} · Учёба: ${studyXp} XP`
+                : data.dataSource === 'demo'
+                  ? 'Демо-профиль'
+                  : 'За сдачи вовремя'}
+            </span>
           </div>
         </>
       )}

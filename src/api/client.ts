@@ -74,7 +74,11 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 
   let res: Response;
   const timeoutMs =
-    path.startsWith('/api/sdo/sync') || path.startsWith('/api/deadlines') ? 100_000 : 45_000;
+    path.startsWith('/api/sdo/sync') ||
+    path.startsWith('/api/deadlines') ||
+    path.startsWith('/api/study/courses')
+      ? 100_000
+      : 45_000;
   const timeoutController = !signal ? new AbortController() : null;
   const timerId = timeoutController
     ? window.setTimeout(() => timeoutController.abort(), timeoutMs)
@@ -123,11 +127,20 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     if (res.status === 401 && clearAuthOn401) {
       setStoredSessionToken(null);
     }
-    const errPayload = (parsed && typeof parsed === 'object' ? parsed : {}) as ApiErrorPayload;
+    const errPayload = (parsed && typeof parsed === 'object' ? parsed : {}) as ApiErrorPayload & {
+      detail?: unknown;
+      message?: unknown;
+    };
+    const fallbackMessage =
+      typeof errPayload.detail === 'string'
+        ? errPayload.detail
+        : typeof errPayload.message === 'string'
+          ? errPayload.message
+          : undefined;
     throw new ApiError(
       res.status,
       errPayload.code || `HTTP_${res.status}`,
-      errPayload.error || `Ошибка сервера (${res.status})`,
+      errPayload.error || fallbackMessage || `Ошибка сервера (${res.status})`,
       errPayload.challenge
     );
   }
@@ -287,4 +300,254 @@ export function getStudyMaterials(course: number) {
   return request<{ demo: boolean; items: import('../components/questions').Material[] }>(
     '/api/subjects/study?course=' + course,
   );
+}
+
+export interface StudyChapterSummary {
+  id: number;
+  position: number;
+  title: string;
+  overview: string;
+  estMinutes: number;
+  summaryMd: string;
+  flashcardsCount: number;
+  questionsCount: number;
+  status: 'unlocked' | 'in_progress' | 'passed' | 'mastered';
+  bestScorePct: number;
+  attemptsCount: number;
+  passDaysCount: number;
+}
+
+export interface StudyExamTrap {
+  id: string;
+  topic: string;
+  title: string;
+  warning: string;
+  explanation: string;
+  sourceTitle: string;
+  sourceUrl: string;
+  locator: string;
+}
+
+export interface StudySourceItem {
+  id: number;
+  modId: string;
+  section: string;
+  title: string;
+  kind: string;
+  url: string;
+  charCount: number;
+  parseStatus: string;
+}
+
+export interface StudyWeakConcept {
+  conceptKey: string;
+  conceptTitle: string;
+  status: string;
+  attempts: number;
+  correctCount: number;
+  errorNote: string;
+  dueAt: string | null;
+}
+
+export interface StudyCourseOverview {
+  courseId: number;
+  subjectName: string;
+  groupTitle: string;
+  studentKey: string;
+  demo: boolean;
+  cachedForGroup: boolean;
+  status: string;
+  sourceCount: number;
+  warning: string;
+  quickRefMd: string;
+  examTraps: StudyExamTrap[];
+  lastSyncedAt: string | null;
+  stats: {
+    totalChapters: number;
+    passedChapters: number;
+    masteredChapters: number;
+    weakConcepts: number;
+    dueReviews: number;
+    studyXp: number;
+  };
+  chapters: StudyChapterSummary[];
+  sources: StudySourceItem[];
+  weakConceptsList: StudyWeakConcept[];
+}
+
+export interface StudyFlashcard {
+  id: string;
+  term: string;
+  definition: string;
+  sourceTitle: string;
+  sourceUrl: string;
+  locator: string;
+}
+
+export interface StudyCitation {
+  sourceTitle: string;
+  sourceUrl: string;
+  locator: string;
+  quote: string;
+}
+
+export interface StudyQuestionPublic {
+  id: number;
+  chapterId: number;
+  questionType: string;
+  questionTypeLabel: string;
+  difficulty: string;
+  stem: string;
+  options: Array<{ id: string; text: string }>;
+  hint: string;
+  locator: string;
+}
+
+export interface StudyChapterDetail {
+  id: number;
+  courseId: number;
+  position: number;
+  title: string;
+  overview: string;
+  estMinutes: number;
+  lessonMd: string;
+  summaryMd: string;
+  flashcards: StudyFlashcard[];
+  citations: StudyCitation[];
+  progress: {
+    status: string;
+    bestScorePct: number;
+    attemptsCount: number;
+    passDaysCount: number;
+  };
+  questions: StudyQuestionPublic[];
+}
+
+export interface StudyPracticeResponse {
+  courseId: number;
+  mode: string;
+  questions: StudyQuestionPublic[];
+}
+
+export interface StudySubmitResultItem {
+  questionId: number;
+  conceptKey: string;
+  conceptTitle: string;
+  correct: boolean;
+  selectedId: string;
+  selectedText: string;
+  correctId: string;
+  correctText: string;
+  explanation: string;
+  verifiedQuote: string;
+  sourceTitle: string;
+  sourceUrl: string;
+  locator: string;
+  nextReviewDays: number;
+}
+
+export interface StudySubmitResponse {
+  attemptId: number;
+  duplicate: boolean;
+  studentKey?: string;
+  correctCount: number;
+  totalCount: number;
+  scorePct: number;
+  xpAwarded: number;
+  totalStudyXp: number;
+  rewards: Array<{ kind: string; label: string; amount: number }>;
+  results: StudySubmitResultItem[];
+}
+
+export interface StudyAskResponse {
+  courseId: number;
+  retrievalMode: string;
+  grounded: boolean;
+  answer: string;
+  citations: Array<{
+    sourceTitle: string;
+    sourceUrl: string;
+    locator: string;
+    excerpt: string;
+  }>;
+}
+
+export interface StudyXpSummary {
+  studentKey: string;
+  userId: string;
+  groupTitle: string;
+  studyXp: number;
+  rewardCount: number;
+  masteredChapters: number;
+  dueReviews: number;
+}
+
+export function getStudyCourse(
+  courseId: number,
+  opts?: { subject?: string; refresh?: boolean; signal?: AbortSignal }
+): Promise<StudyCourseOverview> {
+  const sp = new URLSearchParams();
+  if (opts?.subject) sp.set('subject', opts.subject);
+  if (opts?.refresh) sp.set('refresh', 'true');
+  const qs = sp.toString();
+  return request<StudyCourseOverview>(`/api/study/courses/${courseId}${qs ? `?${qs}` : ''}`, {
+    signal: opts?.signal,
+    clearAuthOn401: false,
+  });
+}
+
+export function getStudyChapter(
+  courseId: number,
+  chapterId: number,
+  signal?: AbortSignal
+): Promise<StudyChapterDetail> {
+  return request<StudyChapterDetail>(`/api/study/courses/${courseId}/chapters/${chapterId}`, {
+    signal,
+    clearAuthOn401: false,
+  });
+}
+
+export function getStudyPractice(
+  courseId: number,
+  mode: 'diagnostic' | 'weak_drill' | 'daily_review',
+  limit = 8
+): Promise<StudyPracticeResponse> {
+  const sp = new URLSearchParams({ mode, limit: String(limit) });
+  return request<StudyPracticeResponse>(`/api/study/courses/${courseId}/practice?${sp.toString()}`, {
+    clearAuthOn401: false,
+  });
+}
+
+export function submitStudyQuiz(
+  courseId: number,
+  payload: {
+    chapterId?: number | null;
+    mode: 'chapter_quiz' | 'diagnostic' | 'weak_drill' | 'daily_review';
+    answers: Array<{ questionId: number; selectedId: string; usedHint?: boolean }>;
+    idempotencyKey?: string;
+  }
+): Promise<StudySubmitResponse> {
+  return request<StudySubmitResponse>(`/api/study/courses/${courseId}/submit`, {
+    method: 'POST',
+    body: payload,
+    clearAuthOn401: false,
+  });
+}
+
+export function askStudyCourse(
+  courseId: number,
+  payload: { question: string; chapterId?: number | null }
+): Promise<StudyAskResponse> {
+  return request<StudyAskResponse>(`/api/study/courses/${courseId}/ask`, {
+    method: 'POST',
+    body: payload,
+    clearAuthOn401: false,
+  });
+}
+
+export function getStudyXp(signal?: AbortSignal): Promise<StudyXpSummary> {
+  return request<StudyXpSummary>('/api/study/xp', {
+    signal,
+    clearAuthOn401: false,
+  });
 }

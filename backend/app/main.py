@@ -13,6 +13,7 @@ from .events import router as events
 from .participation import router as participation
 from .recommendations import router as recommendations
 from .review import router as review
+from .study import router as study
 
 app = FastAPI(title="Пульс МИРЭА", version="0.1")
 
@@ -28,6 +29,7 @@ app.include_router(participation, prefix="/api")
 app.include_router(recommendations, prefix="/api")
 app.include_router(certificates, prefix="/api")
 app.include_router(review, prefix="/api")
+app.include_router(study, prefix="/api")
 
 app.include_router(cancellation, prefix="/api")
 ui = Path(__file__).resolve().parents[2] / "frontend" / "dist"

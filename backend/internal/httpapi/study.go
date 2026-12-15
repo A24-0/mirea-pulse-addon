@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,6 +13,10 @@ import (
 
 type studyProvider interface {
 	StudyMaterials(context.Context, string, int64) ([]sdo.Material, error)
+}
+
+type studyCourseProvider interface {
+	StudyCourse(context.Context, string, int64) (string, []sdo.Material, error)
 }
 
 func (s *Server) study(w http.ResponseWriter, r *http.Request) {
@@ -50,26 +55,60 @@ func (s *Server) study(w http.ResponseWriter, r *http.Request) {
 			"demo-942578": "Кластер — набор узлов, на которых выполняются приложения. Под — минимальная единица развёртывания в Kubernetes с одним или несколькими контейнерами. Сервис — стабильная точка сетевого доступа к группе подов.",
 			"demo-964050": "Ресурс — сущность, доступная через адрес API. GET — метод получения представления ресурса. POST — метод отправки данных на обработку серверу.",
 		}
+		subjectName := ""
 		for _, a := range sdo.FallbackSdoActivities(s.cfg.MireaSdoBase, s.nowFn()) {
 			if a.CourseID == id {
+				if subjectName == "" {
+					subjectName = a.CourseName
+				}
 				title := a.Title
 				if _, name, ok := strings.Cut(title, ": "); ok {
 					title = name
 				}
-				items = append(items, sdo.Material{Title: a.Title, Topic: title, URL: a.SdoURL, Text: examples[a.SdoModID]})
+				txt := examples[a.SdoModID]
+				items = append(items, sdo.Material{
+					ModID:       a.SdoModID,
+					Kind:        string(a.Kind),
+					Title:       a.Title,
+					Topic:       title,
+					URL:         a.SdoURL,
+					Text:        txt,
+					ContentHash: a.SdoModID + "-demo",
+				})
 			}
 		}
-	} else {
-		provider, ok := s.sdo.(studyProvider)
-		if !ok || session.MoodleSession == "" || !canUseUserMoodleSession(user, user.GroupTitle) {
-			s.writeError(w, 409, "SDO", "Подключите СДО для загрузки материалов")
-			return
-		}
-		items, err = provider.StudyMaterials(r.Context(), session.MoodleSession, id)
-		if err != nil {
-			s.writeError(w, 502, "MATERIALS", "Не удалось получить материалы. Проверьте подключение СДО.")
-			return
-		}
+		s.writeJSON(w, 200, map[string]any{"demo": demo, "subjectName": subjectName, "items": items})
+		return
 	}
-	s.writeJSON(w, 200, map[string]any{"demo": demo, "items": items})
+
+	if session.MoodleSession == "" || !canUseUserMoodleSession(user, user.GroupTitle) {
+		s.writeError(w, 409, "SDO", "Подключите СДО для загрузки материалов")
+		return
+	}
+
+	subjectName := ""
+	switch provider := s.sdo.(type) {
+	case studyCourseProvider:
+		subjectName, items, err = provider.StudyCourse(r.Context(), session.MoodleSession, id)
+	case studyProvider:
+		items, err = provider.StudyMaterials(r.Context(), session.MoodleSession, id)
+		for _, item := range items {
+			if item.CourseName != "" {
+				subjectName = item.CourseName
+				break
+			}
+		}
+	default:
+		s.writeError(w, 409, "SDO", "Подключите СДО для загрузки материалов")
+		return
+	}
+	if err != nil {
+		if errors.Is(err, domain.ErrSessionExpired) {
+			s.writeError(w, http.StatusUnauthorized, "ERR_SESSION_INVALID", "Сессия СДО недействительна или истекла")
+			return
+		}
+		s.writeError(w, 502, "MATERIALS", "Не удалось получить материалы. Проверьте подключение СДО.")
+		return
+	}
+	s.writeJSON(w, 200, map[string]any{"demo": demo, "subjectName": subjectName, "items": items})
 }

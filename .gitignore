@@ -14,3 +14,6 @@ backend/server
 test-results/
 playwright-report/
 .runtime/
+правила/
+рабочая папка для разработки/
+тз/
