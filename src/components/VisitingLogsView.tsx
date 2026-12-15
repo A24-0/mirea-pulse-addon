@@ -1,3 +1,4 @@
+import { Board } from '../events/Community';
 import { useEventCalendar, periodRows } from '../events/calendar';
 import { EventStrip } from '../events/Strip';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -888,6 +889,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
           >
             <div className="schedule-list">{events.deadlines(selectedDate)}{renderDayFeed()}</div>
             {renderDeadlinesBlock()}
+            <Board weekly />
           </div>
         </div>
 
@@ -1113,6 +1115,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
 
         {/* Smart Deadlines Block with Today / 7d / 30d + SDO Sync */}
         {renderDeadlinesBlock()}
+        <Board weekly />
       </div>
 
       <DeadlineDetailModal

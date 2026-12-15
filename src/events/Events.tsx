@@ -1,3 +1,4 @@
+import { Board, TeamRoom } from './Community';
 import { useStorageKey, useEventAccess } from './account';
 import { EventDeadlines } from './calendar';
 import { stageDate, dateOnly } from './api';
@@ -249,6 +250,7 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
               Интересы{chosen.length > 0 ? ' · ' + chosen.length : ''}
             </button>
           </div>
+          <Board />
           {editing && (
             <section className="ev-preferences">
               <label className="ev-direction">Направление подготовки
@@ -580,6 +582,7 @@ function Card({
             </a>
           </>
         )}
+        {joined && !ended(e) && <TeamRoom key={id} event={e} />}
       </section>
       <aside>
         {ended(e) && joined && (
@@ -621,7 +624,7 @@ function Card({
                 <div className="ev-cancel" role="group" aria-label="Подтверждение отказа">
                   <b>Отказаться от участия?</b>
                   <small>
-                    Этапы этого мероприятия исчезнут из вашего календаря.
+                    Этапы исчезнут из календаря. Вы выйдете из команды. Если вы последний участник, её чат и задачи будут удалены.
                     {e.registration && !e.registration.startsWith('https://example.org/')
                       ? ' Регистрацию на сайте организатора нужно отменить отдельно.'
                       : ''}
