@@ -33,6 +33,7 @@ done
 export DATABASE_URL="postgresql+psycopg://pulse@/pulse?host=$sock&port=55444"
 export TEST_DATABASE_URL="postgresql+psycopg://pulse@/pulse_test?host=$sock&port=55444"
 export PULSE_DEMO=1
+export PULSE_DEFAULT_POINTS="${PULSE_DEFAULT_POINTS-5}"
 cd backend
 DATABASE_URL="$TEST_DATABASE_URL" alembic upgrade head
 if [[ "${1:-}" = test ]]; then exec python -m pytest -q; fi
