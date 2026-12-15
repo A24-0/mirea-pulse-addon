@@ -82,27 +82,32 @@ func (c *Collector) StudyMaterials(ctx context.Context, session string, id int64
 	items := courseMaterials(body, c.sdoBase)
 	fetches := 0
 	for i, m := range items {
-		if len([]rune(m.Text)) < 120 && !strings.Contains(m.URL, "/resource/") && !strings.Contains(m.URL, "/folder/") && fetches < 12 && ctx.Err() == nil {
-			fetches++
-			content, err := c.fetchHTML(ctx, m.URL, session)
-			if err == nil {
-				doc, err := html.Parse(strings.NewReader(content))
+		if fetches < 12 && ctx.Err() == nil {
+			if strings.Contains(m.URL, "/resource/") || strings.Contains(m.URL, "/folder/") {
+				fetches++
+				items[i].Text += " " + c.attachment(ctx, session, m.URL, 0)
+			} else {
+				fetches++
+				content, err := c.fetchHTML(ctx, m.URL, session)
 				if err == nil {
-					detail := strings.Join(extractIntroLines(doc), " ")
-					for _, cls := range []string{"book_content", "page-content", "lesson-content"} {
-						if node := findFirstByClass(doc, cls); node != nil {
-							detail += " " + nodeText(node)
-						}
-					}
-					if strings.Contains(m.URL, "/page/") {
-						if main := findByID(doc, "region-main"); main != nil {
-							if node := findFirstByClass(main, "no-overflow"); node != nil {
+					doc, err := html.Parse(strings.NewReader(content))
+					if err == nil {
+						detail := strings.Join(extractIntroLines(doc), " ") + " " + c.linkedMedia(ctx, session, doc, 0)
+						for _, cls := range []string{"book_content", "page-content", "lesson-content"} {
+							if node := findFirstByClass(doc, cls); node != nil {
 								detail += " " + nodeText(node)
 							}
 						}
-					}
-					if len(detail) > len(m.Text) {
-						items[i].Text = detail
+						if strings.Contains(m.URL, "/page/") {
+							if main := findByID(doc, "region-main"); main != nil {
+								if node := findFirstByClass(main, "no-overflow"); node != nil {
+									detail += " " + nodeText(node)
+								}
+							}
+						}
+						if len(detail) > len(m.Text) {
+							items[i].Text = detail
+						}
 					}
 				}
 			}

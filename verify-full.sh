@@ -8,6 +8,7 @@ npm run build
 npm test
 (cd backend && go test -count=1 ./...)
 source .runtime/venv/bin/activate
+source prepare-media.sh
 python - <<'PYTHON'
 import socket
 for port in (8098, 5196, 5197):
