@@ -160,7 +160,6 @@ export function LiquidNeckSelect<T extends string = string>({
     return clearRafs;
   }, [rendered, open]);
 
-  // Dismiss on outside pointerdown, Escape, scroll, or resize
   useEffect(() => {
     if (!open) return;
 
@@ -184,7 +183,8 @@ export function LiquidNeckSelect<T extends string = string>({
     };
 
     const onViewportChange = () => {
-      startClose();
+      const rect = measureAnchor();
+      if (!rect || rect.bottom <= 0 || rect.top >= window.innerHeight) startClose();
     };
 
     document.addEventListener('pointerdown', onPointerDown, true);
@@ -198,7 +198,7 @@ export function LiquidNeckSelect<T extends string = string>({
       window.removeEventListener('resize', onViewportChange);
       window.removeEventListener('scroll', onViewportChange, true);
     };
-  }, [open, startClose]);
+  }, [open, startClose, measureAnchor]);
 
   const handleSelect = (nextValue: T) => {
     onChange(nextValue);

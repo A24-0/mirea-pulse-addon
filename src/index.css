@@ -355,6 +355,14 @@ button {
   align-items: start;
 }
 
+.visiting-grid.calendar-closed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.calendar-panel[hidden] {
+  display: none;
+}
+
 /* Calendar Panel */
 .calendar-panel {
   padding-top: 2px;

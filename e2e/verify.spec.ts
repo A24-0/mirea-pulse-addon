@@ -13,16 +13,10 @@ function trackRuntimeErrors(page: Page) {
 
 async function loginWithDemoAccount(page: Page) {
   const authTitle = page.locator('#auth-modal-title');
-  const shown = await authTitle
-    .waitFor({ state: 'visible', timeout: 4000 })
-    .then(() => true)
-    .catch(() => false);
-  if (shown) {
-    const firstDemo = page.locator('.auth-demo-card').first();
-    await expect(firstDemo).toBeVisible();
-    await firstDemo.click();
-    await expect(authTitle).toBeHidden({ timeout: 10000 });
-  }
+  const firstDemo = page.locator('.auth-demo-card').first();
+  await expect(firstDemo).toBeVisible({ timeout: 30000 });
+  await firstDemo.click();
+  await expect(authTitle).toBeHidden({ timeout: 30000 });
 }
 
 test.describe('new_pulse E2E verification', () => {
@@ -84,6 +78,11 @@ test.describe('new_pulse E2E verification', () => {
       await expect(neckMenu).toBeHidden({ timeout: 2000 });
     } else {
       // На десктопе — сегментный переключатель периодов
+      const calendar = page.locator('#desktop-calendar');
+      await page.getByRole('button', { name: 'Открыть календарь' }).click();
+      await expect(calendar).toBeVisible();
+      await page.getByRole('button', { name: 'Скрыть календарь' }).click();
+      await expect(calendar).toBeHidden();
       const tab30 = page.getByRole('tab', { name: /30 дней/i }).first();
       if (await tab30.isVisible().catch(() => false)) {
         await tab30.click();

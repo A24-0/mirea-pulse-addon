@@ -228,6 +228,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
   const initialParts = selectedDate.split('-').map(Number);
   const [viewYear, setViewYear] = useState(initialParts[0] || 2026);
   const [viewMonth, setViewMonth] = useState((initialParts[1] || 12) - 1);
+  const [desktopCalendarOpen, setDesktopCalendarOpen] = useState(false);
   const [liquidCalendarOpen, setLiquidCalendarOpen] = useState(false);
   const [liquidOrigin, setLiquidOrigin] = useState<LiquidOrigin>({ x: 356, y: 28 });
   const events = useEventCalendar(go);
@@ -971,13 +972,24 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             >
               <ExpandAltOutlined />
             </button>
+            <button
+              type="button"
+              className="pulse-btn"
+              aria-expanded={desktopCalendarOpen}
+              aria-controls="desktop-calendar"
+              aria-label={desktopCalendarOpen ? 'Скрыть календарь' : 'Открыть календарь'}
+              onClick={() => setDesktopCalendarOpen(open => !open)}
+            >
+              <CalendarOutlined />
+              {desktopCalendarOpen ? 'Скрыть календарь' : 'Календарь'}
+            </button>
           </div>
         </div>
 
         <EventStrip go={go} />
-        <div className="visiting-grid">
+        <div className={desktopCalendarOpen ? "visiting-grid" : "visiting-grid calendar-closed"}>
           {/* Left column: Calendar */}
-          <div className="calendar-panel">
+          <div id="desktop-calendar" className="calendar-panel" hidden={!desktopCalendarOpen}>
             <div className="calendar-topbar">
               <div className="calendar-month-nav">
                 <button
