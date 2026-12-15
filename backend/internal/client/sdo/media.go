@@ -45,9 +45,6 @@ func decodeMaterial(ctx context.Context, data []byte, kind string) string {
 		cmd = exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm", "-i", file.Name(), "-map", "0:s:0", "-f", "webvtt", "pipe:1")
 	}
 	out, err := cmd.Output()
-	if !pdf && (err != nil || len(out) == 0) && os.Getenv("PULSE_WHISPER_MODEL") != "" {
-		return transcribe(ctx, file.Name())
-	}
 	if err != nil {
 		return ""
 	}
@@ -139,23 +136,4 @@ func (c *Collector) linkedMedia(ctx context.Context, session string, doc *html.N
 		}
 	}
 	return ""
-}
-
-func transcribe(ctx context.Context, path string) string {
-	dir, err := os.MkdirTemp("", "pulse-audio-*")
-	if err != nil {
-		return ""
-	}
-	defer os.RemoveAll(dir)
-	wav := dir + "/audio.wav"
-	convert := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm", "-i", path, "-t", "120", "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav)
-	if convert.Run() != nil {
-		return ""
-	}
-	speech := exec.CommandContext(ctx, "whisper-cli", "-m", os.Getenv("PULSE_WHISPER_MODEL"), "-l", "ru", "-nt", "-f", wav)
-	text, err := speech.Output()
-	if err != nil {
-		return ""
-	}
-	return string(text)
 }
