@@ -6,7 +6,8 @@ import {
   ExclamationCircleOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
-import { AlignedDeadline, AttendanceStatus, LessonItem, LessonType } from '../types';
+import { AlignedDeadline, LessonItem, LessonType } from '../types';
+import { getAttendanceView } from '../utils/attendance';
 import { formatMskTime } from '../utils/dateFormat';
 import {
   AttachedDeadlineTone,
@@ -27,12 +28,6 @@ function getTypeClass(type: LessonType): string {
   if (type === 'ЛК') return 'is-lk';
   if (type === 'ЛАБ') return 'is-lab';
   return 'is-dop';
-}
-
-function getAttendanceView(status: AttendanceStatus): { cls: string; label: string } {
-  if (status === 'present') return { cls: 'is-present', label: '+' };
-  if (status === 'absent') return { cls: 'is-absent', label: 'Н' };
-  return { cls: 'is-none', label: '•' };
 }
 
 function getDeadlineStatusMeta(status: AlignedDeadline['status']): {
@@ -77,7 +72,7 @@ export const LessonWithDeadlinesCard: React.FC<LessonWithDeadlinesCardProps> = (
 }) => {
   const [expanded, setExpanded] = useState(false);
 
-  const att = getAttendanceView(lesson.attendance);
+  const att = getAttendanceView(lesson.attendance, lesson);
   const hasDeadlines = attachedDeadlines.length > 0;
   const tone = hasDeadlines ? getAttachedDeadlineTone(attachedDeadlines) : null;
 
@@ -88,8 +83,9 @@ export const LessonWithDeadlinesCard: React.FC<LessonWithDeadlinesCardProps> = (
           <span className={`lesson-type-pill ${getTypeClass(lesson.type)}`}>{lesson.type}</span>
           <span
             className={`attendance-circle ${att.cls}`}
+            data-attendance={att.effectiveStatus === 'none' ? undefined : att.effectiveStatus}
             role="img"
-            aria-label={`Посещаемость: ${lesson.attendance === 'present' ? 'присутствовал' : lesson.attendance === 'absent' ? 'отсутствовал' : 'не отмечена'}`}
+            aria-label={`Посещаемость: ${att.effectiveStatus === 'present' ? 'присутствовал' : att.effectiveStatus === 'absent' ? 'отсутствовал' : 'не отмечена'}`}
           >
             {att.label}
           </span>

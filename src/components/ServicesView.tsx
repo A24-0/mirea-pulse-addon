@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  CalendarOutlined,
   BankOutlined,
   BulbOutlined,
   CloudOutlined,
@@ -44,13 +43,6 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
       </div>
 
       <div className={`services-grid ${isMobile ? 'is-mobile-2col' : ''}`}>
-        <div className="service-card-wrap">
-          <button type="button" className="service-card-gradient" style={{background:'linear-gradient(180deg,#468ef5,#1554b8)',width:'100%'}} onClick={() => onNavigate('/events')}>
-            <span className="service-card-mini-icon"><CalendarOutlined /></span>
-            <span className="service-card-watermark"><CalendarOutlined /></span>
-            <h3 className="service-card-title">Мероприятия</h3>
-          </button>
-        </div>
         {QUICK_SERVICES.map((srv) => {
           const badge =
             srv.id === 'my-schedule' && savedSchedulesCount > 0 ? savedSchedulesCount : undefined;

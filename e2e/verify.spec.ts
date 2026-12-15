@@ -195,11 +195,21 @@ test.describe('new_pulse E2E verification', () => {
     // Переключение на Профиль через нижнюю капсулу
     await page.locator('[data-testid="mobile-tab-settings"]').click();
     await expect(page.getByText('Быстрый доступ')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Открыть каталог' })).toHaveCount(0);
+
+    // Переключатель «Мероприятия в журнале» работает и сохраняет состояние
+    const eventStripSwitch = page.locator('[data-testid="toggle-event-strip"]');
+    await expect(eventStripSwitch).toHaveAttribute('aria-checked', 'true');
+    await eventStripSwitch.click();
+    await expect(eventStripSwitch).toHaveAttribute('aria-checked', 'false');
+    await eventStripSwitch.click();
+    await expect(eventStripSwitch).toHaveAttribute('aria-checked', 'true');
 
     // Удержание правой круглой кнопки открывает меню и НЕ закрывает его при долгом удержании (contextmenu) и отпускании
     await quickOrb.dispatchEvent('pointerdown', { button: 0, pointerId: 1, pointerType: 'touch' });
     const quickMenu = page.locator('[data-testid="mobile-quick-menu"]');
     await expect(quickMenu).toBeVisible({ timeout: 1500 });
+    await expect(quickMenu.getByRole('menuitemradio', { name: 'Мероприятия' })).toBeVisible();
     // Эмулируем нативный contextmenu мобильного браузера при продолжении удержания (~1s+)
     await quickOrb.dispatchEvent('contextmenu');
     await page.waitForTimeout(800);
@@ -215,9 +225,10 @@ test.describe('new_pulse E2E verification', () => {
     await expect(quickMenu).toBeHidden();
     await expect(quickOrb).toHaveClass(/is-active/);
 
-    // Выбор другого сервиса из меню после повторного удержания меняет закреплённый сервис
+    // Выбор сервиса из меню закрепляет его на правой кнопке и активирует её
     await quickOrb.dispatchEvent('pointerdown', { button: 0, pointerId: 2, pointerType: 'touch' });
     await expect(quickMenu).toBeVisible({ timeout: 1500 });
+    await expect(quickMenu.getByRole('menuitemradio', { name: 'Мероприятия' })).toBeVisible();
     await quickOrb.dispatchEvent('pointerup', { button: 0, pointerId: 2, pointerType: 'touch' });
     await quickMenu.getByRole('menuitemradio', { name: 'Дисциплины' }).click();
     await expect(quickMenu).toBeHidden();

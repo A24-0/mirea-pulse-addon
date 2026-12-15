@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppstoreOutlined,
   BookOutlined,
@@ -128,6 +128,7 @@ export const LiquidTabBar: React.FC<LiquidTabBarProps> = ({
   const initializedRef = useRef(false);
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number>(0);
+  const tabWidthRef = useRef<number>(72);
 
   const dragRef = useRef<{
     active: boolean;
@@ -161,6 +162,10 @@ export const LiquidTabBar: React.FC<LiquidTabBarProps> = ({
     const rect = el.getBoundingClientRect();
     const innerWidth = Math.max(0, rect.width - INSET * 2);
     const tabWidth = innerWidth / tabs.length;
+    tabWidthRef.current = tabWidth;
+    if (lensRef.current && tabWidth > 0) {
+      lensRef.current.style.width = `${tabWidth.toFixed(2)}px`;
+    }
     return { rect, innerWidth, tabWidth };
   }, [tabs.length]);
 
@@ -174,12 +179,11 @@ export const LiquidTabBar: React.FC<LiquidTabBarProps> = ({
       }
       if (!lens) return;
       const width = Math.max(24, right - left);
-      const ratio = baseTabWidth > 0 ? width / baseTabWidth : 1;
+      const scaleX = baseTabWidth > 0 ? Math.max(0.35, width / baseTabWidth) : 1;
       const squashY = dragging
-        ? 1.07
-        : Math.max(0.88, Math.min(1.06, 1 / Math.sqrt(Math.max(0.75, ratio))));
-      lens.style.width = `${width.toFixed(2)}px`;
-      lens.style.transform = `translate3d(${left.toFixed(2)}px, 0, 0) scaleY(${squashY.toFixed(4)})`;
+        ? 1.08
+        : Math.max(0.88, Math.min(1.06, 1 / Math.sqrt(Math.max(0.75, scaleX))));
+      lens.style.transform = `translate3d(${left.toFixed(2)}px, 0, 0) scaleX(${scaleX.toFixed(4)}) scaleY(${squashY.toFixed(4)})`;
     },
     []
   );
@@ -192,8 +196,7 @@ export const LiquidTabBar: React.FC<LiquidTabBarProps> = ({
       const dt = Math.min(0.032, Math.max(0.004, (now - lastTsRef.current) / 1000));
       lastTsRef.current = now;
 
-      const geo = measureGeometry();
-      const tabW = geo?.tabWidth ?? 72;
+      const tabW = tabWidthRef.current || 72;
       const dragging = dragRef.current.active;
       const t = targetRef.current;
 
@@ -224,7 +227,7 @@ export const LiquidTabBar: React.FC<LiquidTabBarProps> = ({
     };
 
     rafRef.current = window.requestAnimationFrame(tick);
-  }, [applyLensDOM, measureGeometry]);
+  }, [applyLensDOM]);
 
   const syncLensToIndex = useCallback(
     (idx: number, instant: boolean) => {
@@ -428,7 +431,9 @@ export const LiquidTabBar: React.FC<LiquidTabBarProps> = ({
     if (chosen) {
       syncLensToIndex(targetIdx, false);
       triggerPop(chosen.id);
-      onSelectTab(chosen.id);
+      startTransition(() => {
+        onSelectTab(chosen.id);
+      });
     }
   };
 
@@ -535,7 +540,9 @@ export const LiquidTabBar: React.FC<LiquidTabBarProps> = ({
                   if (e.detail === 0) {
                     syncLensToIndex(idx, false);
                     triggerPop(tab.id);
-                    onSelectTab(tab.id);
+                    startTransition(() => {
+                      onSelectTab(tab.id);
+                    });
                   }
                 }}
               >

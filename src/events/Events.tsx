@@ -7,7 +7,7 @@ import { StageProgress } from './Progress';
 import { Feedback, ordered } from './Strip';
 import { Badge, category } from './EventIcon';
 import { Illustration } from './Artwork';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   StarFilled, StarOutlined, SortAscendingOutlined,
   SettingOutlined,
@@ -16,6 +16,7 @@ import {
   ArrowRightOutlined,
   CalendarOutlined,
   CheckCircleFilled,
+  CheckOutlined,
   ExportOutlined,
   LeftOutlined,
   ReadOutlined,
@@ -252,34 +253,83 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
           </div>
           <Board />
           {editing && (
-            <section className="ev-preferences">
-              <label className="ev-direction">Направление подготовки
-                <input value={field} maxLength={150} onChange={e => setField(e.target.value)} placeholder="Укажите своё направление" />
-              </label>
-              <details><summary>Предметы из расписания и СДО · {actual.length}</summary>
-                <p>{actual.join(' · ') || 'Нет данных по вашей группе. Выберите интересы для подбора.'}</p>
-              </details>
-              <b>Что вам интересно?</b>
-              <small>
-                Покажем выбранные темы первыми. Остальные мероприятия останутся в ленте.
-              </small>
-              <div className="ev-chips">
-                {Object.entries(topics).map(([key, title]) => (
-                  <button
-                    key={key}
-                    aria-pressed={draft.includes(key)}
-                    onClick={() =>
-                      setDraft(
-                        draft.includes(key) ? draft.filter((k) => k !== key) : [...draft, key],
-                      )
-                    }
-                  >
-                    {title}
-                  </button>
-                ))}
+            <section className="ev-preferences ev-pref-panel" aria-label="Настройка интересов">
+              <div className="ev-pref-section">
+                <label className="ev-direction" htmlFor="ev-direction-input">
+                  <span className="ev-pref-label">Направление подготовки</span>
+                  <span className="ev-pref-hint">
+                    Помогает точнее подбирать профильные олимпиады и кейсы.
+                  </span>
+                  <input
+                    id="ev-direction-input"
+                    value={field}
+                    maxLength={150}
+                    onChange={(e) => setField(e.target.value)}
+                    placeholder="Например, 09.03.02 Информационные системы"
+                  />
+                </label>
               </div>
-              <div className="ev-head">
+
+              <div className="ev-pref-section">
+                <details className="ev-pref-subjects">
+                  <summary className="ev-pref-summary">
+                    <span className="ev-pref-summary-left">
+                      <RightOutlined className="ev-pref-chevron" aria-hidden="true" />
+                      <span>Предметы из расписания и СДО</span>
+                    </span>
+                    <span className="ev-pref-badge">{actual.length}</span>
+                  </summary>
+                  <div className="ev-pref-subjects-body">
+                    {actual.length > 0 ? (
+                      <>
+                        <p className="ev-pref-hint">
+                          Подтягиваются автоматически и учитываются в подборке.
+                        </p>
+                        <ul className="ev-pref-subject-list">
+                          {actual.map((subj) => (
+                            <li key={subj}>{subj}</li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className="ev-pref-hint">
+                        По вашей группе предметы пока не загрузились. Выберите темы ниже.
+                      </p>
+                    )}
+                  </div>
+                </details>
+              </div>
+
+              <div className="ev-pref-section">
+                <div className="ev-pref-label">Интересные темы</div>
+                <p className="ev-pref-hint">
+                  Выбранные темы поднимутся выше в ленте, остальные останутся ниже.
+                </p>
+                <div className="ev-chips ev-pref-chips">
+                  {Object.entries(topics).map(([key, title]) => {
+                    const selected = draft.includes(key);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setDraft(
+                            selected ? draft.filter((k) => k !== key) : [...draft, key],
+                          )
+                        }
+                      >
+                        {selected && <CheckOutlined className="ev-chip-check" aria-hidden="true" />}
+                        <span>{title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="ev-pref-footer">
                 <button
+                  type="button"
                   className="pulse-btn pulse-btn-primary"
                   onClick={() => {
                     apply(draft, field);
@@ -290,8 +340,21 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
                 >
                   Применить
                 </button>
-                <button className="ev-link" onClick={() => setDraft([])}>
-                  Снять выбор
+                {draft.length > 0 && (
+                  <button
+                    type="button"
+                    className="ev-pref-ghost-btn"
+                    onClick={() => setDraft([])}
+                  >
+                    Сбросить темы
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="ev-pref-ghost-btn ev-pref-cancel-btn"
+                  onClick={() => setEditing(false)}
+                >
+                  Отмена
                 </button>
               </div>
             </section>
@@ -500,6 +563,17 @@ function Card({
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [cancelled, setCancelled] = useState(false);
+  const stagesHeadingRef = useRef<HTMLHeadingElement>(null);
+  const anchorTopRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const prevTop = anchorTopRef.current;
+    if (prevTop === null || !stagesHeadingRef.current) return;
+    anchorTopRef.current = null;
+    const delta = stagesHeadingRef.current.getBoundingClientRect().top - prevTop;
+    if (Math.abs(delta) > 1) {
+      window.scrollBy({ top: delta, behavior: 'instant' });
+    }
+  }, [joined]);
   const e = detail.data;
   const [, tick] = useState(0);
   const now = Date.now();
@@ -522,6 +596,7 @@ function Card({
       else await api(endpoint, {});
       setConfirming(false);
       setCancelled(cancel);
+      anchorTopRef.current = stagesHeadingRef.current?.getBoundingClientRect().top ?? null;
       const channel = new BroadcastChannel('pulse-participation');
       channel.postMessage(id);
       channel.close();
@@ -585,103 +660,103 @@ function Card({
         {joined && !ended(e) && <TeamRoom key={id} event={e} />}
       </section>
       <aside>
-        {ended(e) && joined && (
-          <div className="ev-proof">
-            <Proof id={id} cert={cert} reload={reload} />
-          </div>
-        )}
-        {joined && !ended(e) && <StageProgress id={e.id} stages={e.stages} />}
-        <h2>Этапы мероприятия</h2>
-        <small>
-          {ended(e) ? 'Завершено' : 'До'} {stageDate(e.id, e.endsAt)}
-        </small>
-        <ol>
-          {e.stages.map((s) => (
-            <li
-              key={s.id}
-              className={
-                s === next
-                  ? 'ev-next'
-                  : s.dueAt && Date.parse(s.dueAt) <= Date.now()
-                    ? 'ev-past'
-                    : ''
-              }
-            >
-              <b>{s.title}</b>
-              <small>{s.dueAt ? stageDate(e.id, s.dueAt) : 'Дата уточняется'}</small>
-            </li>
-          ))}
-        </ol>
-        {!ended(e) && !joined && closed && <p>Регистрация закрыта. Если вы зарегистрировались ранее, отметьте участие.</p>}
-        {!ended(e) &&
-          (joined ? (
-            <div role="status">
-              <strong>
-                <CheckCircleFilled /> Вы участвуете
-              </strong>
-              <small>Учебный отдел уведомлён. Сроки участия сохранены.</small>
-              {confirming ? (
-                <div className="ev-cancel" role="group" aria-label="Подтверждение отказа">
-                  <b>Отказаться от участия?</b>
-                  <small>
-                    Этапы исчезнут из календаря. Вы выйдете из команды. Если вы последний участник, её чат и задачи будут удалены.
-                    {e.registration && !e.registration.startsWith('https://example.org/')
-                      ? ' Регистрацию на сайте организатора нужно отменить отдельно.'
-                      : ''}
-                  </small>
-                  <button
-                    className="pulse-btn"
-                    disabled={busy}
-                    onClick={() => {
-                      setConfirming(false);
-                      setError('');
-                    }}
-                  >
-                    Остаться
-                  </button>
-                  <button
-                    className="pulse-btn ev-danger"
-                    disabled={busy}
-                    onClick={() => changeParticipation(true)}
-                  >
-                    {busy ? 'Отменяем…' : 'Да, отказаться'}
-                  </button>
+            {ended(e) && joined && (
+              <div className="ev-proof">
+                <Proof id={id} cert={cert} reload={reload} />
+              </div>
+            )}
+            {joined && !ended(e) && <StageProgress id={e.id} stages={e.stages} />}
+            <h2 ref={stagesHeadingRef}>Этапы мероприятия</h2>
+            <small>
+              {ended(e) ? 'Завершено' : 'До'} {stageDate(e.id, e.endsAt)}
+            </small>
+            <ol>
+              {e.stages.map((s) => (
+                <li
+                  key={s.id}
+                  className={
+                    s === next
+                      ? 'ev-next'
+                      : s.dueAt && Date.parse(s.dueAt) <= Date.now()
+                        ? 'ev-past'
+                        : ''
+                  }
+                >
+                  <b>{s.title}</b>
+                  <small>{s.dueAt ? stageDate(e.id, s.dueAt) : 'Дата уточняется'}</small>
+                </li>
+              ))}
+            </ol>
+            {!ended(e) && !joined && closed && <p>Регистрация закрыта. Если вы зарегистрировались ранее, отметьте участие.</p>}
+            {!ended(e) &&
+              (joined ? (
+                <div role="status">
+                  <strong>
+                    <CheckCircleFilled /> Вы участвуете
+                  </strong>
+                  <small>Учебный отдел уведомлён. Сроки участия сохранены.</small>
+                  {confirming ? (
+                    <div className="ev-cancel" role="group" aria-label="Подтверждение отказа">
+                      <b>Отказаться от участия?</b>
+                      <small>
+                        Этапы исчезнут из календаря. Вы выйдете из команды. Если вы последний участник, её чат и задачи будут удалены.
+                        {e.registration && !e.registration.startsWith('https://example.org/')
+                          ? ' Регистрацию на сайте организатора нужно отменить отдельно.'
+                          : ''}
+                      </small>
+                      <button
+                        className="pulse-btn"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirming(false);
+                          setError('');
+                        }}
+                      >
+                        Остаться
+                      </button>
+                      <button
+                        className="pulse-btn ev-danger"
+                        disabled={busy}
+                        onClick={() => changeParticipation(true)}
+                      >
+                        {busy ? 'Отменяем…' : 'Да, отказаться'}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="pulse-btn ev-leave"
+                      disabled={busy}
+                      onClick={() => setConfirming(true)}
+                    >
+                      Отказаться от участия
+                    </button>
+                  )}
                 </div>
               ) : (
                 <button
-                  className="pulse-btn ev-leave"
+                  className="pulse-btn pulse-btn-primary"
                   disabled={busy}
-                  onClick={() => setConfirming(true)}
+                  onClick={() => changeParticipation()}
                 >
-                  Отказаться от участия
+                  {busy
+                    ? 'Сохраняем…'
+                    : closed
+                      ? 'Я уже зарегистрирован'
+                      : 'Принимаю участие'}
                 </button>
-              )}
-            </div>
-          ) : (
-            <button
-              className="pulse-btn pulse-btn-primary"
-              disabled={busy}
-              onClick={() => changeParticipation()}
-            >
-              {busy
-                ? 'Сохраняем…'
-                : closed
-                  ? 'Я уже зарегистрирован'
-                  : 'Принимаю участие'}
-            </button>
-          ))}
-        {cancelled && !joined && (
-          <small role="status">Участие отменено. Этапы удалены из календаря.</small>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {!ended(e) && e.registration && !e.registration.startsWith('https://example.org/') && (
-          <>
-            <small>{closed ? 'Новая регистрация недоступна.' : 'Организатор требует отдельной регистрации.'}</small>
-            <a className="ev-link" target="_blank" rel="noreferrer" href={e.registration}>
-              {closed ? 'Условия участия' : 'Перейти к регистрации'} <ExportOutlined />
-            </a>
-          </>
-        )}
+              ))}
+            {cancelled && !joined && (
+              <small role="status">Участие отменено. Этапы удалены из календаря.</small>
+            )}
+            {error && <p role="alert">{error}</p>}
+            {!ended(e) && e.registration && !e.registration.startsWith('https://example.org/') && (
+              <>
+                <small>{closed ? 'Новая регистрация недоступна.' : 'Организатор требует отдельной регистрации.'}</small>
+                <a className="ev-link" target="_blank" rel="noreferrer" href={e.registration}>
+                  {closed ? 'Условия участия' : 'Перейти к регистрации'} <ExportOutlined />
+                </a>
+              </>
+            )}
       </aside>
     </div>
   );

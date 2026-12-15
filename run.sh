@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+export LC_ALL="${LC_ALL:-en_US.UTF-8}"
 export PATH="/opt/homebrew/opt/postgresql@18/bin:/usr/local/opt/postgresql@18/bin:$PATH"
 mkdir -p .runtime
 chmod 700 .runtime

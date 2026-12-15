@@ -21,7 +21,6 @@ import {
 import { DOT_COLOR_BY_TYPE } from '../data/pulseData';
 import {
   AlignedDeadline,
-  AttendanceStatus,
   CalendarMode,
   DeadlinePeriod,
   DeadlinesCacheMeta,
@@ -84,6 +83,8 @@ interface VisitingLogsViewProps {
   onSyncSdo: () => Promise<void> | void;
   onOpenSdoAuth?: () => void;
   prefsError?: string | null;
+  showEventStrip?: boolean;
+  showDeadlinesBlock?: boolean;
   isExpanded: boolean;
   onToggleExpand: () => void;
 }
@@ -152,11 +153,7 @@ export function getTypeClass(type: LessonType): string {
   return 'is-dop';
 }
 
-export function getAttendanceView(status: AttendanceStatus): { cls: string; label: string } {
-  if (status === 'present') return { cls: 'is-present', label: '+' };
-  if (status === 'absent') return { cls: 'is-absent', label: 'Н' };
-  return { cls: 'is-none', label: '•' };
-}
+export { getAttendanceView, isLessonStarted } from '../utils/attendance';
 
 function deadlineStatusMeta(status: AlignedDeadline['status']): {
   label: string;
@@ -223,6 +220,8 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
   onSyncSdo,
   onOpenSdoAuth,
   prefsError = null,
+  showEventStrip = true,
+  showDeadlinesBlock = true,
   isExpanded,
   onToggleExpand,
 }) => {
@@ -446,7 +445,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                     )}
 
                     <LessonWithDeadlinesCard
-                      lesson={lesson}
+                      lesson={lesson.dateIso ? lesson : { ...lesson, dateIso: selectedDate }}
                       attachedDeadlines={deadlinesByLessonId[lesson.id] || []}
                       onOpenLesson={onOpenLesson}
                       onSelectDeadline={setSelectedDeadline}
@@ -871,7 +870,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             </div>
           </div>
 
-          <EventStrip go={go} />
+          {showEventStrip && <EventStrip go={go} />}
           <div
             className="m-lessons-feed"
             onTouchStart={(e) => {
@@ -888,7 +887,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             }}
           >
             <div className="schedule-list">{events.deadlines(selectedDate)}{renderDayFeed()}</div>
-            {renderDeadlinesBlock()}
+            {showDeadlinesBlock && renderDeadlinesBlock()}
             <Board weekly />
           </div>
         </div>
@@ -936,6 +935,31 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
       </>
     );
   }
+
+  const selectDateAndSyncMonth = (nextIso: string) => {
+    onSelectDate(nextIso);
+    const [ny, nm] = nextIso.split('-').map(Number);
+    if (ny && nm) {
+      setViewYear(ny);
+      setViewMonth(nm - 1);
+    }
+  };
+
+  const handleShiftDay = (delta: number) => {
+    selectDateAndSyncMonth(addDaysIso(selectedDate, delta));
+  };
+
+  const desktopDayLabel = (() => {
+    const dt = new Date(`${selectedDate}T12:00:00+03:00`);
+    if (Number.isNaN(dt.getTime())) return formatRuDate(selectedDate);
+    const raw = new Intl.DateTimeFormat('ru-RU', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'Europe/Moscow',
+    }).format(dt);
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  })();
 
   // ==========================================================================
   // DESKTOP VISITING LOGS (> 1095px)
@@ -988,7 +1012,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
           </div>
         </div>
 
-        <EventStrip go={go} />
+        {showEventStrip && <EventStrip go={go} />}
         <div className={desktopCalendarOpen ? "visiting-grid" : "visiting-grid calendar-closed"}>
           {/* Left column: Calendar */}
           <div id="desktop-calendar" className="calendar-panel" hidden={!desktopCalendarOpen}>
@@ -1109,12 +1133,58 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             </div>
           </div>
 
-          {/* Right column: Day Deadlines + Day Schedule */}
-          <div className="schedule-list">{events.deadlines(selectedDate)}{renderDayFeed()}</div>
+          {/* Right column: Day Navigation + Day Deadlines + Day Schedule */}
+          <div className="schedule-list">
+            <div className="desktop-day-nav" aria-label="Навигация по дням">
+              <button
+                type="button"
+                className="desktop-day-current"
+                onClick={() => setDesktopCalendarOpen((open) => !open)}
+                title={desktopCalendarOpen ? 'Скрыть календарь' : 'Открыть календарь'}
+              >
+                <span className="desktop-day-title">{desktopDayLabel}</span>
+                <span className="desktop-day-week-pill">{studyWeek} неделя</span>
+              </button>
+
+              <div className="desktop-day-segmented" role="group" aria-label="Переключение дня">
+                <button
+                  type="button"
+                  className="desktop-day-seg-btn is-arrow"
+                  aria-label="Предыдущий день"
+                  title="Предыдущий день"
+                  data-testid="desktop-prev-day"
+                  onClick={() => handleShiftDay(-1)}
+                >
+                  <LeftOutlined />
+                </button>
+                <button
+                  type="button"
+                  className="desktop-day-seg-btn is-today"
+                  disabled={selectedDate === todayIso}
+                  data-testid="desktop-today-btn"
+                  onClick={() => selectDateAndSyncMonth(todayIso)}
+                >
+                  Сегодня
+                </button>
+                <button
+                  type="button"
+                  className="desktop-day-seg-btn is-arrow"
+                  aria-label="Следующий день"
+                  title="Следующий день"
+                  data-testid="desktop-next-day"
+                  onClick={() => handleShiftDay(1)}
+                >
+                  <RightOutlined />
+                </button>
+              </div>
+            </div>
+            {events.deadlines(selectedDate)}
+            {renderDayFeed()}
+          </div>
         </div>
 
         {/* Smart Deadlines Block with Today / 7d / 30d + SDO Sync */}
-        {renderDeadlinesBlock()}
+        {showDeadlinesBlock && renderDeadlinesBlock()}
         <Board weekly />
       </div>
 

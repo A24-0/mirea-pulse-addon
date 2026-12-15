@@ -7,6 +7,7 @@ import {
   LaptopOutlined,
   OrderedListOutlined,
   ScheduleOutlined,
+  TrophyOutlined,
 } from '@ant-design/icons';
 import { NotificationItem, QuickServiceId } from '../types';
 
@@ -19,6 +20,13 @@ export interface QuickServiceDef {
 }
 
 export const QUICK_SERVICES: QuickServiceDef[] = [
+  {
+    id: 'events',
+    title: 'Мероприятия',
+    path: '/events',
+    gradient: 'linear-gradient(180deg, #468ef5 0%, #1554b8 100%)',
+    icon: <TrophyOutlined />,
+  },
   {
     id: 'schedule',
     title: 'Сравнение расписаний',
@@ -76,42 +84,6 @@ export function getQuickServiceById(id: QuickServiceId): QuickServiceDef {
 }
 
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'n-1',
-    dateGroup: 'Вчера',
-    time: '14:07',
-    title: 'Изменение отметки на основании СКУД',
-    body: 'Статус отметки "+" был изменён в "Н". Система (СКУД) зафиксировала выход из университета до окончания занятия из расписания одного из Ваших журналов.',
-    unread: false,
-    targetPath: '/services/acs',
-  },
-  {
-    id: 'n-2',
-    dateGroup: 'Вчера',
-    time: '13:25',
-    title: 'Открыт доступ для выставления отметок',
-    body: 'Преподаватель открыл Вам доступ на выставление отметок по дисциплине "Технологии разработки приложений на базе фреймворков" до 14:55.',
-    unread: false,
-    targetPath: '/lessons/visiting-logs/1212-3',
-  },
-  {
-    id: 'n-3',
-    dateGroup: '08 декабря 2026',
-    time: '10:34',
-    title: 'Изменения в расписании',
-    body: 'Есть изменения в следующих расписаниях:\n- Группа ЭФБО-17-24\n- Группа ЭФБО-13-24\nПроверьте их в сервисе "Мои расписания"',
-    unread: true,
-    targetPath: '/services/my-schedule',
-  },
-  {
-    id: 'n-4',
-    dateGroup: '05 декабря 2026',
-    time: '17:46',
-    title: 'Открыт доступ для выставления отметок',
-    body: 'Преподаватель открыл Вам доступ на выставление отметок по дисциплине "Программирование корпоративных систем" до 17:46.',
-    unread: true,
-    targetPath: '/lessons/visiting-logs?date=2026-12-05',
-  },
   {
     id: 'n-5',
     dateGroup: '03 декабря 2026',

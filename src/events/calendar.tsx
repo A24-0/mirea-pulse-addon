@@ -74,22 +74,32 @@ export function EventDeadlines({ go }: { go: Go }) {
   return (
     <details className="ev-preferences" open>
       <summary>Ближайшие дедлайны · {upcoming.length}</summary>
-      {upcoming.map((s) => (
-        <button
-          type="button"
-          className="ev-due"
-          key={s.eventId + ':' + s.stageId}
-          onClick={() => go('/lessons/visiting-logs?date=' + day.format(new Date(s.dueAt)))}
-        >
-          <span>
-            <b>{s.title}</b>
-            <small>{s.eventTitle}</small>
-          </span>
-          <span>
-            {stageDate(s.eventId, s.dueAt)} <CalendarOutlined />
-          </span>
-        </button>
-      ))}
+      {upcoming.map((s) => {
+        const dueDateLabel = stageDate(s.eventId, s.dueAt);
+        return (
+          <div className="ev-due" key={s.eventId + ':' + s.stageId}>
+            <button
+              type="button"
+              className="ev-due-main"
+              onClick={() => go(s.eventUrl)}
+            >
+              <b>{s.title}</b>
+              <small>{s.eventTitle}</small>
+              <span className="ev-due-date">{dueDateLabel}</span>
+            </button>
+            <button
+              type="button"
+              className="ev-due-day-btn"
+              title="Открыть расписание и дедлайны на этот день"
+              aria-label={`Нагрузка дня на ${dueDateLabel}`}
+              onClick={() => go('/lessons/visiting-logs?date=' + day.format(new Date(s.dueAt)))}
+            >
+              <CalendarOutlined aria-hidden="true" />
+              <span>Нагрузка дня</span>
+            </button>
+          </div>
+        );
+      })}
     </details>
   );
 }

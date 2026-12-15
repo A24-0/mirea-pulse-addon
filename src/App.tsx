@@ -1,5 +1,4 @@
 import { EventUser, EventSubjects } from './events/account';
-import { EventRole } from './events/Roles';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppstoreOutlined,
@@ -77,6 +76,8 @@ const LS_THEME_KEY = 'new_pulse_theme_v1';
 const LS_NOTIF_KEY = 'new_pulse_notifications_v1';
 const LS_SCANNER_NAV_KEY = 'new_pulse_scanner_in_nav_v1';
 const LS_PIN_BREADCRUMB_KEY = 'new_pulse_pin_breadcrumb_v1';
+const LS_EVENT_STRIP_KEY = 'new_pulse_show_event_strip_v1';
+const LS_DEADLINES_BLOCK_KEY = 'new_pulse_show_deadlines_block_v1';
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -249,14 +250,24 @@ export function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() =>
     loadJson<ThemeMode>(LS_THEME_KEY, 'dark')
   );
-  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
-    loadJson(LS_NOTIF_KEY, INITIAL_NOTIFICATIONS)
-  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() => {
+    const allowedIds = new Set(INITIAL_NOTIFICATIONS.map((n) => n.id));
+    const saved = loadJson(LS_NOTIF_KEY, INITIAL_NOTIFICATIONS).filter((n) =>
+      allowedIds.has(n.id)
+    );
+    return saved.length > 0 ? saved : INITIAL_NOTIFICATIONS;
+  });
   const [scannerInNav, setScannerInNav] = useState<boolean>(() =>
     loadJson(LS_SCANNER_NAV_KEY, true)
   );
   const [pinBreadcrumbs, setPinBreadcrumbs] = useState<boolean>(() =>
     loadJson(LS_PIN_BREADCRUMB_KEY, true)
+  );
+  const [showEventStrip, setShowEventStrip] = useState<boolean>(() =>
+    loadJson(LS_EVENT_STRIP_KEY, true)
+  );
+  const [showDeadlinesBlock, setShowDeadlinesBlock] = useState<boolean>(() =>
+    loadJson(LS_DEADLINES_BLOCK_KEY, true)
   );
 
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
@@ -706,6 +717,22 @@ export function App() {
   }, [pinBreadcrumbs]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(LS_EVENT_STRIP_KEY, JSON.stringify(showEventStrip));
+    } catch {
+      // ignore
+    }
+  }, [showEventStrip]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_DEADLINES_BLOCK_KEY, JSON.stringify(showDeadlinesBlock));
+    } catch {
+      // ignore
+    }
+  }, [showDeadlinesBlock]);
+
+  useEffect(() => {
     const apply = () => {
       const prefersLight =
         window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
@@ -768,6 +795,8 @@ export function App() {
     localStorage.removeItem(LS_NOTIF_KEY);
     localStorage.removeItem(LS_SCANNER_NAV_KEY);
     localStorage.removeItem(LS_PIN_BREADCRUMB_KEY);
+    localStorage.removeItem(LS_EVENT_STRIP_KEY);
+    localStorage.removeItem(LS_DEADLINES_BLOCK_KEY);
     setAttendanceOverrides({});
     setColoredTags(true);
     setQuickServiceId('maps');
@@ -775,6 +804,8 @@ export function App() {
     setNotifications(INITIAL_NOTIFICATIONS);
     setScannerInNav(true);
     setPinBreadcrumbs(true);
+    setShowEventStrip(true);
+    setShowDeadlinesBlock(true);
     navigate(`/lessons/visiting-logs?date=${todayIso}`);
   };
 
@@ -923,6 +954,8 @@ export function App() {
           onSyncSdo={handleSyncSdo}
           onOpenSdoAuth={() => openAuthModalWithTab('sdo_session')}
           prefsError={prefsError}
+          showEventStrip={showEventStrip}
+          showDeadlinesBlock={showDeadlinesBlock}
           isExpanded={isExpanded}
           onToggleExpand={() => setIsExpanded((v) => !v)}
         />
@@ -1042,8 +1075,6 @@ export function App() {
       );
     }
     return (
-      <>
-      <EventRole go={navigate} />
       <ProfileView
         isMobile={isMobile}
         user={authUser}
@@ -1069,12 +1100,15 @@ export function App() {
         onToggleScannerInNav={setScannerInNav}
         pinBreadcrumbs={pinBreadcrumbs}
         onTogglePinBreadcrumbs={setPinBreadcrumbs}
+        showEventStrip={showEventStrip}
+        onToggleShowEventStrip={setShowEventStrip}
+        showDeadlinesBlock={showDeadlinesBlock}
+        onToggleShowDeadlinesBlock={setShowDeadlinesBlock}
         unreadNotificationsCount={unreadNotificationsCount}
         onOpenNotifications={() => navigate('/settings/notifications')}
         onOpenDigitalPass={() => navigate('/settings/digital-pass')}
         onResetDemo={handleResetDemo}
       />
-      </>
     );
   };
 

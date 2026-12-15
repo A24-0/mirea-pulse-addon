@@ -891,23 +891,59 @@ body.light .ev-state {
 .ev-due {
   display: flex;
   align-items: center;
-  text-align: left;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
   width: 100%;
   margin-top: 12px;
   padding: 12px 0 0;
-  border: none;
   border-top: 1px solid var(--line);
+}
+.ev-due-main {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0;
+  border: none;
   background: transparent;
   color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.ev-due span:last-child {
+.ev-due-main small {
+  color: var(--muted);
+}
+.ev-due-date {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.ev-due-main:hover b {
   color: var(--link);
 }
-.ev-due:hover b {
+.ev-due-day-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
   color: var(--link);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.ev-due-day-btn:hover {
+  border-color: var(--link);
+  background: rgba(68, 138, 255, 0.1);
 }
 .ev-count {font-size:12px;margin-left:6px;opacity:.82}
 .ev-feature {position:relative}
@@ -944,5 +980,224 @@ body.light .ev-state {
 .ev-period {width:100%;margin:4px 0;line-height:1.55}
 .ev-period:hover {border-color:#e77b39}
 .ev-period b {font-weight:600}
-.ev-direction {display:grid;gap:6px;margin:12px 0}
-.ev-direction input {background:transparent;color:inherit;padding:9px;border:1px solid var(--line);border-radius:8px}
+
+/* Structured Events Preferences Panel (HIG / M3 / Pulse Native) */
+.ev-preferences.ev-pref-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.ev-pref-section {
+  padding: 16px 20px;
+}
+.ev-pref-section + .ev-pref-section {
+  border-top: 1px solid var(--line);
+}
+.ev-pref-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ant-color-text);
+  line-height: 1.4;
+}
+.ev-pref-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.ev-direction {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+}
+.ev-direction input {
+  margin-top: 10px;
+  height: 38px;
+  padding: 0 12px;
+  background: var(--ant-color-bg-elevated);
+  color: var(--ant-color-text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.ev-direction input::placeholder {
+  color: var(--muted);
+}
+.ev-direction input:focus {
+  border-color: var(--ant-color-primary);
+  box-shadow: 0 0 0 2px rgba(22, 104, 220, 0.22);
+}
+body.light .ev-direction input {
+  background: #ffffff;
+}
+.ev-pref-subjects {
+  margin: 0;
+}
+.ev-pref-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ant-color-text);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+.ev-pref-summary::-webkit-details-marker {
+  display: none;
+}
+.ev-pref-summary:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 4px;
+}
+.ev-pref-summary-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ev-pref-chevron {
+  font-size: 11px;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+}
+.ev-pref-subjects[open] .ev-pref-chevron {
+  transform: rotate(90deg);
+}
+.ev-pref-badge {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--ant-tag-default-bg);
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ev-pref-subjects-body {
+  margin-top: 10px;
+}
+.ev-pref-subject-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+}
+.ev .ev-pref-subject-list li,
+.ev .ev-pref-subject-list li:last-child {
+  position: relative;
+  padding: 7px 12px 7px 22px;
+  border-left: none;
+  border-radius: 8px;
+  background: var(--ant-tag-default-bg);
+  color: var(--ant-color-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ev .ev-pref-subject-list li::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 13px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ant-color-primary);
+}
+.ev-pref-chips {
+  margin: 12px 0 0;
+  gap: 8px;
+}
+.ev-pref-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--ant-color-bg-container);
+  color: var(--ant-color-text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.ev-pref-chips button:hover {
+  border-color: var(--ant-color-border);
+  color: var(--ant-color-text);
+}
+.ev-pref-chips button[aria-pressed='true'] {
+  background: #111a2c;
+  border-color: #1668dc;
+  color: #3c89e8;
+  font-weight: 500;
+}
+body.light .ev-pref-chips button[aria-pressed='true'] {
+  background: #e6f4ff;
+  border-color: #1677ff;
+  color: #1677ff;
+}
+.ev-chip-check {
+  font-size: 11px;
+}
+.ev-pref-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+}
+.ev-pref-footer .pulse-btn-primary {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 8px;
+}
+.ev-pref-ghost-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 4px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.ev-pref-ghost-btn:hover {
+  color: var(--ant-color-text);
+}
+.ev-pref-cancel-btn {
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .ev-pref-section {
+    padding: 14px 16px;
+  }
+  .ev-pref-footer {
+    padding: 12px 16px;
+  }
+  .ev-pref-subject-list {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

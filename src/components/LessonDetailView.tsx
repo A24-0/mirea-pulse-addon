@@ -20,7 +20,8 @@ import {
 import { GROUP_ROSTER_DEMO } from '../data/pulseData';
 import { AttendanceStatus, LessonItem, User } from '../types';
 import { formatRuDate } from '../utils/dateFormat';
-import { getAttendanceView, getTypeClass } from './VisitingLogsView';
+import { getTypeClass } from './VisitingLogsView';
+import { getAttendanceView } from '../utils/attendance';
 
 interface LessonDetailViewProps {
   isMobile?: boolean;
@@ -88,7 +89,10 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
   });
 
   const markedCount = Object.values(rosterMarks).filter((s) => s === 'present').length;
-  const att = getAttendanceView(lesson.attendance);
+  const att = getAttendanceView(lesson.attendance, {
+    ...lesson,
+    dateIso: lesson.dateIso || dateIso,
+  });
   const myName = user?.displayName || 'Гость (Демо)';
   const inQueue = queueList.includes(myName);
 
@@ -341,8 +345,8 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
                   onClick={handleMarkAll}
                   disabled={!canMarkGroup}
                 >
-                  <span className="attendance-circle is-present" style={{ width: 18, height: 18, fontSize: 11 }}>
-                    +
+                  <span className="attendance-circle is-present" style={{ width: 18, height: 18, fontSize: 12 }}>
+                    ＋
                   </span>
                   <span>→</span>
                   <span className="attendance-circle is-absent" style={{ width: 18, height: 18, fontSize: 11 }}>
@@ -368,7 +372,7 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
               <div className="m-student-cells">
                 {roster.map((st) => {
                   const status = rosterMarks[st.id] || 'none';
-                  const label = status === 'present' ? '+' : status === 'absent' ? 'Н' : '—';
+                  const label = status === 'present' ? '＋' : 'Н';
                   return (
                     <div key={st.id} className="m-student-cell">
                       <div className="m-student-fio">

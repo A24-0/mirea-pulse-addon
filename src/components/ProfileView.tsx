@@ -22,8 +22,10 @@ import {
   RightOutlined,
   SafetyOutlined,
   ScanOutlined,
+  SlidersOutlined,
   SwapOutlined,
   TeamOutlined,
+  TrophyOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { getQuickServiceById, QUICK_SERVICES } from '../data/quickServices';
@@ -37,12 +39,9 @@ import {
 import {
   DEFAULT_PERIOD_DAYS,
   formatAuthSourceLabel,
-  formatPeriodDaysLabel,
   formatRoleLabel,
   getUserInitials,
   normalizePeriodDays,
-  parsePeriodDays,
-  periodCodeForDays,
 } from '../utils/dateFormat';
 import { GroupSearchPicker } from './GroupSearchPicker';
 import { PersonalProgressCard } from './PersonalProgressCard';
@@ -72,13 +71,17 @@ interface ProfileViewProps {
   onToggleScannerInNav?: (next: boolean) => void;
   pinBreadcrumbs?: boolean;
   onTogglePinBreadcrumbs?: (next: boolean) => void;
+  showEventStrip?: boolean;
+  onToggleShowEventStrip?: (next: boolean) => void;
+  showDeadlinesBlock?: boolean;
+  onToggleShowDeadlinesBlock?: (next: boolean) => void;
   unreadNotificationsCount: number;
   onOpenNotifications: () => void;
   onOpenDigitalPass: () => void;
   onResetDemo: () => void;
 }
 
-type OpenMenuKey = 'theme' | 'tags' | 'quick' | 'calMode' | 'dlPeriod' | null;
+type OpenMenuKey = 'theme' | 'tags' | 'quick' | 'calMode' | null;
 
 interface PortalMenuProps {
   anchorEl: HTMLElement | null;
@@ -180,13 +183,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
   activeGroup,
   calendarMode,
-  deadlinePeriod,
+  deadlinePeriod: _deadlinePeriod,
   periodDays,
   savingPrefs = false,
   prefsError = null,
   onChangeActiveGroup,
   onChangeCalendarMode,
-  onChangeDeadlinePeriod,
+  onChangeDeadlinePeriod: _onChangeDeadlinePeriod,
   onChangePeriodDays,
   onOpenAuthModal,
   onLogout,
@@ -200,6 +203,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onToggleScannerInNav,
   pinBreadcrumbs = true,
   onTogglePinBreadcrumbs,
+  showEventStrip = true,
+  onToggleShowEventStrip,
+  showDeadlinesBlock = true,
+  onToggleShowDeadlinesBlock,
   unreadNotificationsCount,
   onOpenNotifications,
   onOpenDigitalPass,
@@ -213,7 +220,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const tagsBtnRef = useRef<HTMLButtonElement | null>(null);
   const quickBtnRef = useRef<HTMLButtonElement | null>(null);
   const calModeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const dlPeriodBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [stressModalOpen, setStressModalOpen] = useState(false);
@@ -232,6 +238,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     () => normalizePeriodDays(periodDays ?? [...DEFAULT_PERIOD_DAYS]),
     [periodDays]
   );
+  const [periodEditorOpen, setPeriodEditorOpen] = useState(false);
   const periodDaysKey = normalizedPeriodDays.join(',');
   const [periodDrafts, setPeriodDrafts] = useState<[string, string, string]>([
     String(normalizedPeriodDays[0]),
@@ -258,18 +265,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     });
     const allValidNums = values.every((v): v is number => v !== null);
     const allDistinct = allValidNums && new Set(values as number[]).size === 3;
+    const parsed = allValidNums && allDistinct ? (values as number[]) : null;
+    const isDirty = parsed ? parsed.join(',') !== periodDaysKey : true;
+    const isDefault =
+      periodDrafts[0].trim() === '1' &&
+      periodDrafts[1].trim() === '7' &&
+      periodDrafts[2].trim() === '30';
     return {
       values,
       isValid: allValidNums && allDistinct,
-      parsed: allValidNums && allDistinct ? (values as number[]) : null,
+      parsed,
+      isDirty,
+      isDefault,
     };
-  }, [periodDrafts]);
+  }, [periodDrafts, periodDaysKey]);
 
   const themeLabel =
     themeMode === 'dark' ? 'Тёмная' : themeMode === 'light' ? 'Светлая' : 'Системная';
   const calModeLabel =
     calendarMode === 'deadlines_only' ? 'Только дедлайны' : 'Расписание и дедлайны';
-  const dlPeriodLabel = formatPeriodDaysLabel(parsePeriodDays(deadlinePeriod));
 
   const nameLines = displayName.split(' ');
   const firstLineName = nameLines[0] || displayName;
@@ -358,9 +372,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 localStorage.setItem('pulse_lang', e.target.value);
               }}
             >
+              <option value="Русский">Русский</option>
               <option value="Английский">Английский</option>
-              <option value="Немецкий">Немецкий</option>
-              <option value="Французский">Французский</option>
             </select>
           </div>
 
@@ -461,100 +474,121 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </span>
               </button>
 
-              <button
-                ref={dlPeriodBtnRef}
-                type="button"
-                disabled={savingPrefs}
-                className={`profile-list-row is-clickable ${openMenu === 'dlPeriod' ? 'is-open-row' : ''}`}
-                onClick={() => setOpenMenu((m) => (m === 'dlPeriod' ? null : 'dlPeriod'))}
-              >
+              <div className="profile-list-row">
                 <span className="profile-row-left">
                   <ClockCircleOutlined className="profile-row-icon" />
-                  <span>Период дедлайнов</span>
+                  <span>Дедлайны в журнале</span>
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showDeadlinesBlock}
+                  aria-label="Показывать блок дедлайнов на главной странице"
+                  data-testid="toggle-deadlines-block"
+                  className={`m-ant-switch ${showDeadlinesBlock ? 'is-checked' : ''}`}
+                  onClick={() => onToggleShowDeadlinesBlock?.(!showDeadlinesBlock)}
+                >
+                  <span className="m-ant-switch-handle" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={savingPrefs}
+                aria-expanded={periodEditorOpen}
+                data-testid="period-days-toggle"
+                className={`profile-list-row is-clickable ${periodEditorOpen ? 'is-open-row' : ''}`}
+                onClick={() => setPeriodEditorOpen((v) => !v)}
+              >
+                <span className="profile-row-left">
+                  <SlidersOutlined className="profile-row-icon" />
+                  <span>Периоды дедлайнов</span>
                 </span>
                 <span className="profile-row-right">
-                  <span>{dlPeriodLabel}</span>
-                  <span style={{ fontSize: 12 }}>⌄</span>
+                  <RightOutlined
+                    className={`period-days-chevron ${periodEditorOpen ? 'is-open' : ''}`}
+                  />
                 </span>
               </button>
 
-              <div className="period-days-editor">
-                <div className="period-days-editor-title">Настроить периоды дедлайнов (дни)</div>
-                <div className="period-days-inputs-grid">
-                  {[0, 1, 2].map((idx) => (
-                    <label key={idx} className="period-days-field">
-                      <span className="period-days-field-label">Слот {idx + 1}</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        step={1}
-                        inputMode="numeric"
-                        data-testid={`period-day-input-${idx}`}
-                        className={`period-days-input ${
-                          parsedPeriodDrafts.values[idx] === null ? 'is-invalid' : ''
-                        }`}
-                        disabled={savingPrefs}
-                        value={periodDrafts[idx]}
-                        onChange={(e) => {
-                          const next: [string, string, string] = [...periodDrafts] as [
-                            string,
-                            string,
-                            string,
-                          ];
-                          next[idx] = e.target.value;
-                          setPeriodDrafts(next);
-                        }}
-                      />
-                    </label>
-                  ))}
-                </div>
-
-                <div className="period-days-preview-row" aria-label="Предпросмотр периодов">
-                  {parsedPeriodDrafts.values.map((val, idx) => (
-                    <span
-                      key={idx}
-                      className={`period-days-preview-pill ${val === null ? 'is-invalid' : ''}`}
-                    >
-                      {val !== null ? formatPeriodDaysLabel(val) : '—'}
-                    </span>
-                  ))}
-                </div>
-
-                {!parsedPeriodDrafts.isValid && (
-                  <div className="period-days-error" role="alert">
-                    Периоды должны быть 3 разными числами от 1 до 365
+              {periodEditorOpen && (
+                <div className="period-days-editor">
+                  <div className="period-days-inputs-grid">
+                    {[0, 1, 2].map((idx) => (
+                      <label key={idx} className="period-days-field">
+                        <span className="period-days-input-wrap">
+                          <input
+                            type="number"
+                            min={1}
+                            max={365}
+                            step={1}
+                            inputMode="numeric"
+                            aria-label={`Период ${idx + 1} (дней)`}
+                            data-testid={`period-day-input-${idx}`}
+                            className={`period-days-input ${
+                              parsedPeriodDrafts.values[idx] === null ? 'is-invalid' : ''
+                            }`}
+                            disabled={savingPrefs}
+                            value={periodDrafts[idx]}
+                            onChange={(e) => {
+                              const next: [string, string, string] = [...periodDrafts] as [
+                                string,
+                                string,
+                                string,
+                              ];
+                              next[idx] = e.target.value;
+                              setPeriodDrafts(next);
+                            }}
+                          />
+                          <span className="period-days-unit" aria-hidden="true">
+                            дн.
+                          </span>
+                        </span>
+                      </label>
+                    ))}
                   </div>
-                )}
 
-                <div className="period-days-actions">
-                  <button
-                    type="button"
-                    data-testid="period-days-save"
-                    className="pulse-btn pulse-btn-primary period-days-save-btn"
-                    disabled={savingPrefs || !parsedPeriodDrafts.isValid}
-                    onClick={() => {
-                      if (parsedPeriodDrafts.parsed) {
-                        onChangePeriodDays?.(parsedPeriodDrafts.parsed);
+                  {!parsedPeriodDrafts.isValid && (
+                    <div className="period-days-error" role="alert">
+                      Укажите 3 разных числа от 1 до 365
+                    </div>
+                  )}
+
+                  <div className="period-days-actions">
+                    {(!parsedPeriodDrafts.isDefault ||
+                      periodDaysKey !== DEFAULT_PERIOD_DAYS.join(',')) && (
+                      <button
+                        type="button"
+                        data-testid="period-days-reset"
+                        className="period-days-reset-link"
+                        disabled={savingPrefs}
+                        onClick={() => {
+                          setPeriodDrafts(['1', '7', '30']);
+                          onChangePeriodDays?.([...DEFAULT_PERIOD_DAYS]);
+                        }}
+                      >
+                        Сбросить (1 / 7 / 30)
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="period-days-save"
+                      className="pulse-btn pulse-btn-primary period-days-save-btn"
+                      disabled={
+                        savingPrefs || !parsedPeriodDrafts.isValid || !parsedPeriodDrafts.isDirty
                       }
-                    }}
-                  >
-                    Сохранить
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="period-days-reset"
-                    className="pulse-btn period-days-reset-btn"
-                    disabled={savingPrefs}
-                    onClick={() => {
-                      setPeriodDrafts(['1', '7', '30']);
-                      onChangePeriodDays?.([...DEFAULT_PERIOD_DAYS]);
-                    }}
-                  >
-                    По умолчанию (1 / 7 / 30)
-                  </button>
+                      onClick={() => {
+                        if (parsedPeriodDrafts.parsed) {
+                          onChangePeriodDays?.(parsedPeriodDrafts.parsed);
+                          setPeriodEditorOpen(false);
+                        }
+                      }}
+                    >
+                      Сохранить
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {isMobile && (
@@ -637,6 +671,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <span style={{ fontSize: 12 }}>⌄</span>
                 </span>
               </button>
+
+              <div className="profile-list-row">
+                <span className="profile-row-left">
+                  <TrophyOutlined className="profile-row-icon" />
+                  <span>Мероприятия в журнале</span>
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Показывать мероприятия по дисциплинам в журнале"
+                  aria-checked={showEventStrip}
+                  data-testid="toggle-event-strip"
+                  className={`m-ant-switch ${showEventStrip ? 'is-checked' : ''}`}
+                  onClick={() => onToggleShowEventStrip?.(!showEventStrip)}
+                >
+                  <span className="m-ant-switch-handle" />
+                </button>
+              </div>
 
               {isMobile && (
                 <>
@@ -869,31 +921,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             {calendarMode === opt.id && <CheckOutlined style={{ fontSize: 12 }} />}
           </button>
         ))}
-      </PortalDropdownMenu>
-
-      <PortalDropdownMenu
-        anchorEl={dlPeriodBtnRef.current}
-        open={openMenu === 'dlPeriod'}
-        onClose={() => setOpenMenu(null)}
-      >
-        {normalizedPeriodDays.map((days) => {
-          const id = periodCodeForDays(days);
-          const label = formatPeriodDaysLabel(days);
-          return (
-            <button
-              key={id}
-              type="button"
-              className={`profile-pop-item ${deadlinePeriod === id ? 'is-active' : ''}`}
-              onClick={() => {
-                onChangeDeadlinePeriod(id);
-                setOpenMenu(null);
-              }}
-            >
-              <span>{label}</span>
-              {deadlinePeriod === id && <CheckOutlined style={{ fontSize: 12 }} />}
-            </button>
-          );
-        })}
       </PortalDropdownMenu>
 
       <PortalDropdownMenu

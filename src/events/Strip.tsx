@@ -3,7 +3,7 @@ import { StaffLink } from './Roles';
 import { Badge } from './EventIcon';
 import { score } from './interests';
 import { Entry, Go, useStaff, date, ended, feed, useApi, usePicks } from './api';
-import { ArrowRightOutlined, RightOutlined } from '@ant-design/icons';
+import { RightOutlined } from '@ant-design/icons';
 import './events.css';
 export function Feedback({ error, refresh }: { error: string; refresh: () => void }) {
   return (
@@ -51,9 +51,6 @@ function StudentStrip({ go }: { go: Go }) {
         <b>
           {chosen.length ? 'По интересам' : picks?.length ? 'По вашим дисциплинам' : 'Мероприятия'}
         </b>
-        <button className="ev-link" onClick={() => go(feed)}>
-          Все мероприятия <ArrowRightOutlined />
-        </button>
       </div>
       {!list.data ? (
         <Feedback {...list} />

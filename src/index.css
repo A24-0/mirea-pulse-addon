@@ -25,40 +25,28 @@ body.dark {
   --ant-purple-6: #642ab5;
   --ant-magenta-6: #cb2b83;
 
-  /* Atmospheric Obsidian & Diffused Edge-Bloom Design Tokens */
-  --atmo-obsidian: #1a2029;
-  --atmo-obsidian-elev: #212834;
-  --atmo-rim: rgba(255, 255, 255, 0.14);
-  --atmo-specular: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  --atmo-teal-bloom:
-    radial-gradient(ellipse 115% 95% at 92% 12%, rgba(136, 184, 172, 0.44) 0%, transparent 62%),
-    radial-gradient(ellipse 100% 90% at 88% 98%, rgba(122, 168, 158, 0.36) 0%, transparent 64%),
-    linear-gradient(135deg, #1b4649 0%, #2a6362 52%, #4c827b 100%);
-  --atmo-ember-bloom:
-    radial-gradient(ellipse 110% 90% at 90% 100%, rgba(226, 118, 86, 0.48) 0%, transparent 62%),
-    radial-gradient(ellipse 95% 85% at 15% 10%, rgba(132, 62, 52, 0.38) 0%, transparent 65%),
-    linear-gradient(135deg, #352225 0%, #5c312b 52%, #9a4f3d 100%);
-  --atmo-cobalt-bloom:
-    radial-gradient(ellipse 115% 95% at 90% 14%, rgba(154, 178, 206, 0.36) 0%, transparent 62%),
-    radial-gradient(ellipse 100% 90% at 85% 98%, rgba(168, 152, 146, 0.24) 0%, transparent 64%),
-    linear-gradient(135deg, #21344c 0%, #324c6b 52%, #526e8d 100%);
-  --atmo-dusk-bloom:
-    radial-gradient(ellipse 110% 90% at 88% 12%, rgba(186, 164, 152, 0.36) 0%, transparent 64%),
-    radial-gradient(ellipse 95% 85% at 12% 92%, rgba(56, 84, 118, 0.42) 0%, transparent 68%),
-    linear-gradient(135deg, #24354a 0%, #3a4a5e 52%, #6e686b 100%);
-  --atmo-lime-dot: #d4e665;
+  /* Unified Pulse MIREA Surface & Semantic Border Tokens */
+  --atmo-obsidian: #141414;
+  --atmo-obsidian-elev: #1f1f1f;
+  --atmo-rim: #303030;
+  --atmo-specular: 0 0 0 0 transparent;
+  --atmo-teal-bloom: none;
+  --atmo-ember-bloom: none;
+  --atmo-cobalt-bloom: none;
+  --atmo-dusk-bloom: none;
+  --atmo-lime-dot: #49aa19;
 
-  --atmo-teal-rim: rgba(154, 202, 190, 0.34);
-  --atmo-teal-rim-hover: rgba(184, 224, 214, 0.54);
-  --atmo-ember-rim: rgba(235, 146, 118, 0.36);
-  --atmo-ember-rim-hover: rgba(245, 172, 148, 0.56);
-  --atmo-cobalt-rim: rgba(164, 188, 214, 0.30);
-  --atmo-cobalt-rim-hover: rgba(192, 212, 234, 0.52);
-  --atmo-dusk-rim: rgba(196, 178, 168, 0.30);
-  --atmo-dusk-rim-hover: rgba(218, 202, 192, 0.48);
+  --atmo-teal-rim: #274916;
+  --atmo-teal-rim-hover: #306317;
+  --atmo-ember-rim: #5b2526;
+  --atmo-ember-rim-hover: #dc4446;
+  --atmo-cobalt-rim: #303030;
+  --atmo-cobalt-rim-hover: #424242;
+  --atmo-dusk-rim: #303030;
+  --atmo-dusk-rim-hover: #424242;
 
   --atmo-radius-card: 16px;
-  --atmo-radius-modal: 22px;
+  --atmo-radius-modal: 16px;
   --atmo-radius-pill: 999px;
 
   color-scheme: dark;
@@ -512,6 +500,125 @@ button {
   gap: 12px;
 }
 
+.desktop-day-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+}
+
+.desktop-day-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px 0 4px;
+  margin-left: -4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ant-color-text);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.desktop-day-current:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.desktop-day-current:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 2px;
+}
+
+body.light .desktop-day-current:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+}
+
+.desktop-day-title {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ant-color-text);
+  white-space: nowrap;
+}
+
+.desktop-day-week-pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: var(--ant-tag-default-bg);
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.desktop-day-segmented {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--ant-color-border);
+  background-color: var(--ant-color-bg-container);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.desktop-day-seg-btn {
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--ant-color-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.desktop-day-seg-btn + .desktop-day-seg-btn {
+  border-left: 1px solid var(--ant-color-border-secondary);
+}
+
+.desktop-day-seg-btn.is-arrow {
+  width: 32px;
+  font-size: 11px;
+}
+
+.desktop-day-seg-btn.is-today {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.desktop-day-seg-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.07);
+  color: var(--ant-color-primary-hover);
+}
+
+.desktop-day-seg-btn:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: -2px;
+}
+
+.desktop-day-seg-btn:disabled {
+  color: var(--ant-color-text-tertiary);
+  cursor: default;
+}
+
+body.light .desktop-day-seg-btn:hover:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.04);
+  color: #1677ff;
+}
+
 .lesson-card {
   background-color: var(--ant-color-bg-container);
   border: 1px solid var(--ant-color-border-secondary);
@@ -576,14 +683,14 @@ button {
   min-width: 24px;
   flex: 0 0 24px;
   height: 24px;
-  border-radius: 50%;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1;
-  border: 1px solid;
+  border: 1px solid transparent;
   background: transparent;
   padding: 0;
   transition: transform 0.15s ease, opacity 0.15s ease;
@@ -594,27 +701,42 @@ button {
 }
 
 .attendance-circle.is-present {
-  color: var(--ant-color-success);
-  border-color: rgba(73, 170, 25, 0.45);
-  background-color: rgba(73, 170, 25, 0.1);
+  font-size: 15px;
+  color: #49aa19;
+  border-color: #274916;
+  background-color: #162312;
 }
 
 .attendance-circle.is-absent {
-  color: var(--ant-color-error);
-  border-color: rgba(220, 68, 70, 0.45);
-  background-color: rgba(220, 68, 70, 0.1);
+  font-size: 13px;
+  color: #dc4446;
+  border-color: #5b2526;
+  background-color: #2c1618;
 }
 
 .attendance-circle.is-none {
-  color: var(--ant-color-text-tertiary);
-  border-color: var(--ant-color-border);
-  background-color: rgba(255, 255, 255, 0.03);
+  font-size: 13px;
+  color: var(--ant-color-text-secondary);
+  border-color: transparent;
+  background-color: var(--ant-tag-default-bg);
+}
+
+body.light .attendance-circle.is-present {
+  color: #389e0d;
+  border-color: #b7eb8f;
+  background-color: #f6ffed;
+}
+
+body.light .attendance-circle.is-absent {
+  color: #cf1322;
+  border-color: #ffccc7;
+  background-color: #fff2f0;
 }
 
 .lesson-pair-pill {
   height: 24px;
   padding: 0 10px;
-  border-radius: 26px;
+  border-radius: 8px;
   background-color: var(--ant-tag-default-bg);
   color: var(--ant-color-text-secondary);
   font-size: 13px;
@@ -1064,30 +1186,20 @@ button {
 
 .discipline-card {
   text-align: left;
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-dusk-bloom);
-  border: 1px solid var(--atmo-rim);
-  border-radius: var(--atmo-radius-card);
+  background-color: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 16px;
   padding: 16px;
-  box-shadow:
-    var(--atmo-specular),
-    0 8px 24px -14px rgba(0, 0, 0, 0.55);
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.18s ease;
+  box-shadow: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
 .discipline-card:hover {
-  border-color: var(--atmo-dusk-rim-hover);
+  border-color: var(--ant-color-border);
 }
 
 .discipline-card.is-atmo-teal {
-  background-image: var(--atmo-teal-bloom);
   border-color: var(--atmo-teal-rim);
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 26px -14px rgba(17, 60, 61, 0.65);
 }
 
 .discipline-card.is-atmo-teal:hover {
@@ -1095,11 +1207,7 @@ button {
 }
 
 .discipline-card.is-atmo-ember {
-  background-image: var(--atmo-ember-bloom);
   border-color: var(--atmo-ember-rim);
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 26px -14px rgba(160, 52, 26, 0.55);
 }
 
 .discipline-card.is-atmo-ember:hover {
@@ -1107,18 +1215,15 @@ button {
 }
 
 .discipline-card.is-atmo-dusk {
-  background-image: var(--atmo-dusk-bloom);
-  border-color: var(--atmo-dusk-rim);
+  border-color: var(--ant-color-border-secondary);
 }
 
 .discipline-card.is-atmo-dusk:hover {
-  border-color: var(--atmo-dusk-rim-hover);
+  border-color: var(--ant-color-border);
 }
 
 body.light .discipline-card {
-  box-shadow:
-    var(--atmo-specular),
-    0 6px 20px -12px rgba(15, 23, 42, 0.12);
+  box-shadow: none;
 }
 
 .discipline-score-val {
@@ -1434,9 +1539,9 @@ body.light .discipline-card {
 /* Monochrome attendance toggle support */
 body:not(.colored-attendance-tags) .attendance-circle.is-present,
 body:not(.colored-attendance-tags) .attendance-circle.is-absent {
-  color: var(--ant-color-text-secondary);
+  color: var(--ant-color-text);
   border-color: var(--ant-color-border);
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: var(--ant-tag-default-bg);
 }
 
 
@@ -1463,45 +1568,25 @@ body.light {
   --ant-color-success: #52c41a;
   --ant-color-error: #ff4d4f;
 
-  /* Light-Mist High-Contrast Atmospheric Equivalents */
+  /* Unified Pulse MIREA Light Theme Tokens */
   --atmo-obsidian: #ffffff;
-  --atmo-obsidian-elev: #f8fafc;
-  --atmo-rim: rgba(15, 23, 42, 0.10);
-  --atmo-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --atmo-teal-bloom: radial-gradient(
-    ellipse 94% 80% at 96% 102%,
-    rgba(94, 150, 140, 0.20) 0%,
-    rgba(17, 60, 61, 0.07) 42%,
-    transparent 76%
-  );
-  --atmo-ember-bloom: radial-gradient(
-    ellipse 96% 78% at 88% 104%,
-    rgba(224, 90, 51, 0.17) 0%,
-    rgba(160, 52, 26, 0.06) 40%,
-    transparent 76%
-  );
-  --atmo-cobalt-bloom: radial-gradient(
-    ellipse 94% 80% at 92% 102%,
-    rgba(92, 118, 144, 0.16) 0%,
-    rgba(26, 42, 62, 0.05) 42%,
-    transparent 76%
-  );
-  --atmo-dusk-bloom: radial-gradient(
-    ellipse 100% 82% at 86% 0%,
-    rgba(155, 133, 121, 0.16) 0%,
-    rgba(26, 45, 71, 0.06) 44%,
-    transparent 78%
-  );
-  --atmo-lime-dot: #65a30d;
+  --atmo-obsidian-elev: #fafafa;
+  --atmo-rim: #e6e8ec;
+  --atmo-specular: 0 0 0 0 transparent;
+  --atmo-teal-bloom: none;
+  --atmo-ember-bloom: none;
+  --atmo-cobalt-bloom: none;
+  --atmo-dusk-bloom: none;
+  --atmo-lime-dot: #52c41a;
 
-  --atmo-teal-rim: rgba(45, 118, 107, 0.34);
-  --atmo-teal-rim-hover: rgba(34, 102, 92, 0.52);
-  --atmo-ember-rim: rgba(212, 74, 38, 0.34);
-  --atmo-ember-rim-hover: rgba(196, 58, 26, 0.54);
-  --atmo-cobalt-rim: rgba(92, 118, 144, 0.30);
-  --atmo-cobalt-rim-hover: rgba(70, 96, 122, 0.48);
-  --atmo-dusk-rim: rgba(118, 104, 96, 0.24);
-  --atmo-dusk-rim-hover: rgba(94, 82, 76, 0.40);
+  --atmo-teal-rim: #b7eb8f;
+  --atmo-teal-rim-hover: #95de64;
+  --atmo-ember-rim: #ffccc7;
+  --atmo-ember-rim-hover: #ffa39e;
+  --atmo-cobalt-rim: #e6e8ec;
+  --atmo-cobalt-rim-hover: #bfbfbf;
+  --atmo-dusk-rim: #e6e8ec;
+  --atmo-dusk-rim-hover: #bfbfbf;
 
   color-scheme: light;
   scrollbar-color: #c1c1c1 #f5f5f5;
@@ -1679,20 +1764,15 @@ body.light .pulse-alert-warning {
   gap: 14px;
   flex-wrap: wrap;
   margin-bottom: 20px;
-  padding: 18px 20px;
-  border-radius: var(--atmo-radius-modal);
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-cobalt-bloom), var(--atmo-dusk-bloom);
-  border: 1px solid var(--atmo-rim);
-  box-shadow:
-    var(--atmo-specular),
-    0 12px 32px -18px rgba(13, 21, 54, 0.72);
+  padding: 16px 20px;
+  border-radius: 16px;
+  background-color: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  box-shadow: none;
 }
 
 body.light .profile-hero-card {
-  box-shadow:
-    var(--atmo-specular),
-    0 8px 24px -14px rgba(15, 23, 42, 0.14);
+  box-shadow: none;
 }
 
 .profile-hero-identity {
@@ -1725,15 +1805,14 @@ body.light .profile-hero-card {
 }
 
 .profile-avatar-square {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
-  background-color: var(--atmo-obsidian-elev);
-  border: 1px solid var(--atmo-cobalt-rim);
-  box-shadow: var(--atmo-specular);
-  color: var(--ant-color-text);
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background-color: var(--ant-tag-default-bg);
+  border: 1px solid var(--ant-color-border-secondary);
+  color: var(--ant-color-text-secondary);
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1912,33 +1991,59 @@ body.light .profile-pop-item.is-active {
   width: 100%;
 }
 
+.period-days-chevron {
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+  transition: transform 0.18s ease;
+}
+
+.period-days-chevron.is-open {
+  transform: rotate(90deg);
+}
+
 .period-days-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   min-width: 0;
 }
 
-.period-days-field-label {
-  font-size: 11px;
-  color: var(--ant-color-text-tertiary);
+.period-days-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 
 .period-days-input {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 8px;
+  height: 36px;
+  padding: 0 34px 0 11px;
+  border-radius: 9px;
   border: 1px solid var(--ant-color-border);
   background-color: var(--ant-color-bg-elevated);
   color: var(--ant-color-text);
   font-family: inherit;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.period-days-input::-webkit-outer-spin-button,
+.period-days-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.period-days-unit {
+  position: absolute;
+  right: 10px;
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
+  pointer-events: none;
 }
 
 .period-days-input:focus {
@@ -2019,20 +2124,39 @@ body.light .period-days-error {
 .period-days-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 12px;
 }
 
-.period-days-save-btn,
-.period-days-reset-btn {
+.period-days-reset-link {
+  margin-right: auto;
+  border: none;
+  background: transparent;
+  padding: 4px 2px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ant-color-text-secondary);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.period-days-reset-link:hover:not(:disabled) {
+  color: var(--ant-color-text);
+}
+
+.period-days-reset-link:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.period-days-save-btn {
   height: 32px;
   font-size: 13px;
-  padding: 0 12px;
+  padding: 0 14px;
 }
 
-.period-days-save-btn:disabled,
-.period-days-reset-btn:disabled {
-  opacity: 0.5;
+.period-days-save-btn:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -2231,27 +2355,21 @@ body.light .student-photo-placeholder {
 }
 
 .digital-pass-hero {
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-cobalt-bloom), var(--atmo-dusk-bloom);
-  border: 1px solid var(--atmo-cobalt-rim);
-  border-radius: var(--atmo-radius-modal);
-  box-shadow:
-    var(--atmo-specular),
-    0 14px 36px -18px rgba(13, 21, 54, 0.78);
+  background-color: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 16px;
+  box-shadow: none;
 }
 
 body.light .digital-pass-hero {
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 26px -14px rgba(15, 23, 42, 0.14);
+  box-shadow: none;
 }
 
 .digital-pass-info-card {
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-dusk-bloom);
-  border: 1px solid var(--atmo-rim);
-  border-radius: var(--atmo-radius-modal);
-  box-shadow: var(--atmo-specular);
+  background-color: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 16px;
+  box-shadow: none;
 }
 
 .digital-pass-code {
@@ -5332,31 +5450,20 @@ body.light .deadlines-sync-banner {
   flex-direction: column;
   text-align: left;
   cursor: pointer;
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-cobalt-bloom);
-  border: 1px solid var(--atmo-cobalt-rim);
-  border-radius: var(--atmo-radius-card);
-  padding: 14px 16px;
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 26px -14px rgba(18, 30, 46, 0.55);
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.15s ease;
+  background-color: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
 .deadline-card:hover {
-  border-color: var(--atmo-cobalt-rim-hover);
-  transform: translateY(-1px);
+  border-color: var(--ant-color-border);
 }
 
 .deadline-card.is-submitted {
-  background-image: var(--atmo-teal-bloom);
   border-color: var(--atmo-teal-rim);
-  box-shadow:
-    var(--atmo-specular),
-    0 8px 24px -14px rgba(17, 60, 61, 0.6);
 }
 
 .deadline-card.is-submitted:hover {
@@ -5364,12 +5471,8 @@ body.light .deadlines-sync-banner {
 }
 
 .deadline-card.is-overdue {
-  background-image: var(--atmo-ember-bloom);
   border-color: var(--atmo-ember-rim);
-  border-left-color: #e05a33;
-  box-shadow:
-    var(--atmo-specular),
-    0 8px 24px -14px rgba(160, 52, 26, 0.55);
+  border-left: 3px solid var(--ant-color-error);
 }
 
 .deadline-card.is-overdue:hover {
@@ -5377,52 +5480,41 @@ body.light .deadlines-sync-banner {
 }
 
 body.light .deadline-card {
-  box-shadow:
-    var(--atmo-specular),
-    0 6px 18px -12px rgba(15, 23, 42, 0.12);
+  box-shadow: none;
 }
 
 .deadline-card-title {
   margin-top: 10px;
   font-size: 15px;
-  font-weight: 600;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  font-weight: 500;
+  color: var(--ant-color-text);
   line-height: 1.4;
-  letter-spacing: -0.005em;
 }
 
 body.light .deadline-card-title {
   color: var(--ant-color-text);
-  text-shadow: none;
 }
 
 .deadline-card-subject {
-  margin-top: 5px;
+  margin-top: 4px;
   font-size: 13px;
   line-height: 1.45;
-  letter-spacing: 0.01em;
-  color: rgba(255, 255, 255, 0.88);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  color: var(--ant-color-text-secondary);
 }
 
 body.light .deadline-card-subject {
   color: var(--ant-color-text-secondary);
-  text-shadow: none;
 }
 
 .deadline-card-lesson {
   margin-top: 8px;
   font-size: 12px;
   line-height: 1.45;
-  letter-spacing: 0.015em;
-  color: rgba(255, 255, 255, 0.78);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  color: var(--ant-color-text-tertiary);
 }
 
 body.light .deadline-card-lesson {
   color: var(--ant-color-text-tertiary);
-  text-shadow: none;
 }
 
 .deadline-card-footer {
@@ -5458,71 +5550,63 @@ body.light .deadline-card-lesson {
   margin-top: 8px;
   padding: 3px 9px;
   border-radius: 8px;
-  background-color: rgba(10, 14, 20, 0.42);
-  border: 1px solid rgba(255, 214, 102, 0.34);
+  background-color: #2b2111;
+  border: 1px solid #594214;
   font-size: 12px;
-  font-weight: 500;
-  color: #ffd666;
+  font-weight: 400;
+  color: #d89614;
   line-height: 1.4;
-  letter-spacing: 0.01em;
 }
 
 body.light .deadline-card-hint {
-  background-color: rgba(250, 173, 20, 0.14);
-  border-color: rgba(212, 107, 8, 0.28);
-  color: #ad4e00;
+  background-color: #fffbe6;
+  border-color: #ffe58f;
+  color: #ad6800;
 }
 
 .deadline-card-sdo {
   margin-top: 7px;
   font-size: 12px;
   line-height: 1.45;
-  letter-spacing: 0.015em;
-  color: rgba(255, 255, 255, 0.78);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  color: var(--ant-color-text-tertiary);
 }
 
 body.light .deadline-card-sdo {
   color: var(--ant-color-text-tertiary);
-  text-shadow: none;
 }
 
 .deadline-date-badge {
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  font-weight: 500;
+  color: var(--ant-color-text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 body.light .deadline-date-badge {
-  color: var(--ant-color-text);
-  text-shadow: none;
+  color: var(--ant-color-text-secondary);
 }
 
 .deadline-kind-pill {
-  height: 22px;
+  height: 24px;
   padding: 0 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  border-radius: 26px;
+  font-size: 12px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
 }
 
 .deadline-kind-pill.is-assign {
-  background-color: rgba(10, 14, 20, 0.44);
-  border: 1px solid rgba(255, 186, 92, 0.42);
-  color: #ffc069;
+  background-color: #2b2111;
+  border: 1px solid #594214;
+  color: #d89614;
 }
 
 .deadline-kind-pill.is-quiz {
-  background-color: rgba(10, 14, 20, 0.44);
-  border: 1px solid rgba(196, 154, 255, 0.44);
-  color: #d3adf7;
+  background-color: #1f142e;
+  border: 1px solid #51258f;
+  color: #b37feb;
 }
 
 body.light .deadline-kind-pill.is-assign {
@@ -5538,39 +5622,38 @@ body.light .deadline-kind-pill.is-quiz {
 }
 
 .deadline-status-pill {
-  height: 22px;
+  height: 24px;
   padding: 0 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 400;
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
 .deadline-status-pill.is-upcoming {
-  background-color: rgba(10, 14, 20, 0.44);
-  border: 1px solid rgba(210, 226, 244, 0.34);
-  color: #e6f0fa;
+  background-color: var(--ant-tag-default-bg);
+  border: 1px solid transparent;
+  color: var(--ant-color-text-secondary);
 }
 
 .deadline-status-pill.is-submitted {
-  background-color: rgba(10, 14, 20, 0.44);
-  border: 1px solid rgba(115, 224, 104, 0.45);
-  color: #95de64;
+  background-color: #162312;
+  border: 1px solid #274916;
+  color: #49aa19;
 }
 
 .deadline-status-pill.is-overdue {
-  background-color: rgba(10, 14, 20, 0.46);
-  border: 1px solid rgba(255, 120, 117, 0.5);
-  color: #ff9c9e;
+  background-color: #2c1618;
+  border: 1px solid #5b2526;
+  color: #dc4446;
 }
 
 body.light .deadline-status-pill.is-upcoming {
-  background-color: rgba(107, 133, 158, 0.14);
-  border-color: rgba(107, 133, 158, 0.28);
-  color: #3b536b;
+  background-color: var(--ant-tag-default-bg);
+  border-color: transparent;
+  color: var(--ant-color-text-secondary);
 }
 
 body.light .deadline-status-pill.is-submitted {
@@ -5652,84 +5735,36 @@ body.light .deadline-stale-pill {
 
 .pulse-deadline-modal {
   max-width: 520px;
-  border-radius: var(--atmo-radius-modal);
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-dusk-bloom);
-  border: 1px solid var(--atmo-rim);
-  box-shadow:
-    var(--atmo-specular),
-    0 24px 64px rgba(0, 0, 0, 0.7);
+  border-radius: 16px;
+  background-color: var(--ant-color-bg-elevated);
+  border: 1px solid var(--ant-color-border-secondary);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
 
 .pulse-deadline-modal.is-submitted {
-  background-image: radial-gradient(
-    ellipse 96% 64% at 88% 0%,
-    rgba(94, 150, 140, 0.28) 0%,
-    rgba(17, 60, 61, 0.44) 38%,
-    transparent 74%
-  );
   border-color: var(--atmo-teal-rim);
 }
 
 .pulse-deadline-modal.is-upcoming {
-  background-image: radial-gradient(
-    ellipse 96% 64% at 88% 0%,
-    rgba(48, 86, 211, 0.28) 0%,
-    rgba(13, 21, 54, 0.56) 40%,
-    transparent 76%
-  );
-  border-color: var(--atmo-cobalt-rim);
+  border-color: var(--ant-color-border-secondary);
 }
 
 .pulse-deadline-modal.is-overdue {
-  background-image: radial-gradient(
-    ellipse 96% 64% at 88% 0%,
-    rgba(224, 90, 51, 0.3) 0%,
-    rgba(160, 52, 26, 0.42) 38%,
-    transparent 74%
-  );
   border-color: var(--atmo-ember-rim);
 }
 
 body.light .pulse-deadline-modal {
-  box-shadow:
-    var(--atmo-specular),
-    0 20px 56px rgba(15, 23, 42, 0.2);
-}
-
-body.light .pulse-deadline-modal.is-submitted {
-  background-image: radial-gradient(
-    ellipse 96% 64% at 88% 0%,
-    rgba(94, 150, 140, 0.18) 0%,
-    rgba(17, 60, 61, 0.06) 40%,
-    transparent 76%
-  );
-}
-
-body.light .pulse-deadline-modal.is-upcoming {
-  background-image: radial-gradient(
-    ellipse 96% 64% at 88% 0%,
-    rgba(48, 86, 211, 0.15) 0%,
-    rgba(13, 21, 54, 0.05) 42%,
-    transparent 76%
-  );
-}
-
-body.light .pulse-deadline-modal.is-overdue {
-  background-image: radial-gradient(
-    ellipse 96% 64% at 88% 0%,
-    rgba(224, 90, 51, 0.16) 0%,
-    rgba(160, 52, 26, 0.05) 40%,
-    transparent 76%
-  );
+  background-color: #ffffff;
+  border-color: var(--ant-color-border-secondary);
+  box-shadow: 0 20px 56px rgba(15, 23, 42, 0.16);
 }
 
 .deadline-hint-banner {
   padding: 10px 12px;
   border-radius: 10px;
-  background-color: rgba(250, 140, 22, 0.14);
-  border: 1px solid rgba(250, 140, 22, 0.35);
-  color: #ffc069;
+  background-color: #2b2111;
+  border: 1px solid #594214;
+  color: #d89614;
   font-size: 13px;
   display: flex;
   align-items: flex-start;
@@ -6004,7 +6039,8 @@ body.light .liquid-cal-overlay {
   border-radius: 50%;
   pointer-events: none;
   z-index: 5;
-  transform: translate(-50%, -50%) scale(0.06);
+  will-change: transform, opacity;
+  transform: translate3d(-50%, -50%, 0) scale(0.06);
   opacity: 0.88;
   background: radial-gradient(
     circle,
@@ -6018,12 +6054,12 @@ body.light .liquid-cal-overlay {
 }
 
 .liquid-cal-overlay.is-open .liquid-cal-ripple {
-  transform: translate(-50%, -50%) scale(1.06);
+  transform: translate3d(-50%, -50%, 0) scale(1.06);
   opacity: 0;
 }
 
 .liquid-cal-overlay.is-closing .liquid-cal-ripple {
-  transform: translate(-50%, -50%) scale(0.08);
+  transform: translate3d(-50%, -50%, 0) scale(0.08);
   opacity: 0.45;
   transition: transform 420ms cubic-bezier(0.4, 0, 0.2, 1), opacity 360ms ease-in;
 }
@@ -6072,8 +6108,8 @@ body.light .liquid-cal-ripple {
   padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 10px;
   background-color: rgba(14, 18, 26, 0.78);
   background-image: var(--atmo-dusk-bloom);
-  backdrop-filter: blur(20px) saturate(1.8);
-  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(14px) saturate(1.7);
+  -webkit-backdrop-filter: blur(14px) saturate(1.7);
   border-bottom: 0.5px solid rgba(255, 255, 255, 0.14);
   box-shadow: var(--atmo-specular);
   flex-shrink: 0;
@@ -6599,108 +6635,55 @@ body.light .liquid-cal-placement-row.is-hint {
   border-radius: 10px;
 }
 
-/* Dark theme (default) Atmospheric Obsidian + Diffused Edge-Bloom */
+/* Unified Pulse MIREA lesson cards with attached deadlines */
 .lesson-card.has-deadline-upcoming {
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-cobalt-bloom);
-  border-color: var(--atmo-cobalt-rim);
-  border-radius: var(--atmo-radius-card);
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 28px -12px rgba(26, 42, 62, 0.5);
+  background-color: var(--ant-color-bg-container);
+  border-color: var(--ant-color-border-secondary);
+  border-radius: 16px;
+  box-shadow: none;
 }
 
 .lesson-card.has-deadline-upcoming:hover {
-  border-color: var(--atmo-cobalt-rim-hover);
-  box-shadow:
-    var(--atmo-specular),
-    0 12px 32px -12px rgba(107, 133, 158, 0.34);
+  border-color: var(--ant-color-border);
+  box-shadow: none;
 }
 
 .lesson-card.has-deadline-overdue {
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-ember-bloom);
+  background-color: var(--ant-color-bg-container);
   border-color: var(--atmo-ember-rim);
-  border-radius: var(--atmo-radius-card);
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 28px -12px rgba(224, 90, 51, 0.42);
+  border-radius: 16px;
+  box-shadow: none;
 }
 
 .lesson-card.has-deadline-overdue:hover {
   border-color: var(--atmo-ember-rim-hover);
-  box-shadow:
-    var(--atmo-specular),
-    0 12px 32px -12px rgba(224, 90, 51, 0.54);
+  box-shadow: none;
 }
 
 .lesson-card.has-deadline-submitted {
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-teal-bloom);
+  background-color: var(--ant-color-bg-container);
   border-color: var(--atmo-teal-rim);
-  border-radius: var(--atmo-radius-card);
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 28px -12px rgba(17, 60, 61, 0.65);
+  border-radius: 16px;
+  box-shadow: none;
 }
 
 .lesson-card.has-deadline-submitted:hover {
   border-color: var(--atmo-teal-rim-hover);
-  box-shadow:
-    var(--atmo-specular),
-    0 12px 32px -12px rgba(94, 150, 140, 0.42);
+  box-shadow: none;
 }
 
-/* Light theme soft light-mist edge bloom */
-body.light .lesson-card.has-deadline-upcoming {
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-cobalt-bloom);
-  border-color: var(--atmo-cobalt-rim);
-  box-shadow:
-    var(--atmo-specular),
-    0 8px 22px -12px rgba(48, 86, 211, 0.2);
-}
-
-body.light .lesson-card.has-deadline-upcoming:hover {
-  border-color: var(--atmo-cobalt-rim-hover);
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 26px -12px rgba(48, 86, 211, 0.28);
-}
-
-body.light .lesson-card.has-deadline-overdue {
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-ember-bloom);
-  border-color: var(--atmo-ember-rim);
-  box-shadow:
-    var(--atmo-specular),
-    0 8px 22px -12px rgba(224, 90, 51, 0.2);
-}
-
-body.light .lesson-card.has-deadline-overdue:hover {
-  border-color: var(--atmo-ember-rim-hover);
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 26px -12px rgba(224, 90, 51, 0.28);
-}
-
-body.light .lesson-card.has-deadline-submitted {
-  background-color: var(--atmo-obsidian);
-  background-image: var(--atmo-teal-bloom);
-  border-color: var(--atmo-teal-rim);
-  box-shadow:
-    var(--atmo-specular),
-    0 8px 22px -12px rgba(45, 118, 107, 0.18);
-}
-
+body.light .lesson-card.has-deadline-upcoming,
+body.light .lesson-card.has-deadline-upcoming:hover,
+body.light .lesson-card.has-deadline-overdue,
+body.light .lesson-card.has-deadline-overdue:hover,
+body.light .lesson-card.has-deadline-submitted,
 body.light .lesson-card.has-deadline-submitted:hover {
-  border-color: var(--atmo-teal-rim-hover);
-  box-shadow:
-    var(--atmo-specular),
-    0 10px 26px -12px rgba(45, 118, 107, 0.26);
+  background-color: var(--ant-color-bg-container);
+  background-image: none;
+  box-shadow: none;
 }
 
-/* Inline Expandable Toggle Pill — Frosted Obsidian + Hairline Rim */
+/* Inline Expandable Toggle Pill — Pulse Semantic Tokens */
 .lesson-deadlines-toggle {
   margin-top: 12px;
   width: 100%;
@@ -6709,21 +6692,20 @@ body.light .lesson-card.has-deadline-submitted:hover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 13px;
-  border-radius: var(--atmo-radius-pill);
-  border: 1px solid var(--atmo-rim);
-  background-color: rgba(17, 20, 28, 0.78);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--atmo-specular);
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ant-color-border-secondary);
+  background-color: var(--ant-tag-default-bg);
+  box-shadow: none;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   cursor: pointer;
   text-align: left;
   transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease;
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .lesson-deadlines-toggle:focus-visible {
@@ -6732,66 +6714,66 @@ body.light .lesson-card.has-deadline-submitted:hover {
 }
 
 .lesson-deadlines-toggle.is-upcoming {
-  background-color: rgba(17, 24, 46, 0.78);
-  border-color: var(--atmo-cobalt-rim);
-  color: #a9c4ff;
+  background-color: #111a2c;
+  border-color: #15325b;
+  color: #3c89e8;
 }
 
 .lesson-deadlines-toggle.is-upcoming:hover {
-  background-color: rgba(24, 36, 72, 0.88);
-  border-color: var(--atmo-cobalt-rim-hover);
+  background-color: #152544;
+  border-color: #1668dc;
 }
 
 .lesson-deadlines-toggle.is-overdue {
-  background-color: rgba(42, 18, 14, 0.78);
-  border-color: var(--atmo-ember-rim);
-  color: #ff9c7d;
+  background-color: #2c1618;
+  border-color: #5b2526;
+  color: #dc4446;
 }
 
 .lesson-deadlines-toggle.is-overdue:hover {
-  background-color: rgba(58, 24, 18, 0.88);
-  border-color: var(--atmo-ember-rim-hover);
+  background-color: #3a1c1f;
+  border-color: #dc4446;
 }
 
 .lesson-deadlines-toggle.is-submitted {
-  background-color: rgba(14, 38, 39, 0.78);
-  border-color: var(--atmo-teal-rim);
-  color: #9dd4c9;
+  background-color: #162312;
+  border-color: #274916;
+  color: #49aa19;
 }
 
 .lesson-deadlines-toggle.is-submitted:hover {
-  background-color: rgba(18, 52, 53, 0.88);
-  border-color: var(--atmo-teal-rim-hover);
+  background-color: #1d3117;
+  border-color: #306317;
 }
 
 body.light .lesson-deadlines-toggle.is-upcoming {
-  background-color: rgba(238, 243, 255, 0.88);
-  border-color: var(--atmo-cobalt-rim);
-  color: #2448c2;
+  background-color: #e6f4ff;
+  border-color: #91caff;
+  color: #1677ff;
 }
 
 body.light .lesson-deadlines-toggle.is-upcoming:hover {
-  background-color: rgba(224, 234, 255, 0.96);
+  background-color: #d6ecff;
 }
 
 body.light .lesson-deadlines-toggle.is-overdue {
-  background-color: rgba(255, 241, 237, 0.9);
-  border-color: var(--atmo-ember-rim);
-  color: #b83d1b;
+  background-color: #fff2f0;
+  border-color: #ffccc7;
+  color: #cf1322;
 }
 
 body.light .lesson-deadlines-toggle.is-overdue:hover {
-  background-color: rgba(255, 228, 220, 0.96);
+  background-color: #ffe5e0;
 }
 
 body.light .lesson-deadlines-toggle.is-submitted {
-  background-color: rgba(236, 247, 245, 0.9);
-  border-color: var(--atmo-teal-rim);
-  color: #1c5f56;
+  background-color: #f6ffed;
+  border-color: #b7eb8f;
+  color: #389e0d;
 }
 
 body.light .lesson-deadlines-toggle.is-submitted:hover {
-  background-color: rgba(218, 239, 235, 0.96);
+  background-color: #e9fcd6;
 }
 
 .lesson-deadlines-toggle-left {
@@ -7003,16 +6985,15 @@ body.light .lesson-deadline-item-hint {
   justify-content: center;
   gap: 6px;
   flex-shrink: 0;
-  height: 34px;
-  padding: 0 13px;
-  border-radius: var(--atmo-radius-pill);
-  border: 1px solid var(--atmo-rim);
-  background-color: rgba(17, 20, 28, 0.82);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--atmo-specular);
-  color: #b4c8ff;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ant-color-border);
+  background-color: var(--ant-color-bg-container);
+  box-shadow: none;
+  color: var(--ant-color-text);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -7023,9 +7004,9 @@ body.light .lesson-deadline-item-hint {
 }
 
 .lesson-roadmap-btn:hover {
-  background-color: rgba(24, 34, 66, 0.9);
-  border-color: var(--atmo-cobalt-rim-hover);
-  color: #d6e4ff;
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: var(--ant-color-primary);
+  color: var(--ant-color-primary-hover);
 }
 
 .lesson-roadmap-btn:focus-visible {
@@ -7034,15 +7015,15 @@ body.light .lesson-deadline-item-hint {
 }
 
 body.light .lesson-roadmap-btn {
-  background-color: rgba(248, 250, 252, 0.92);
-  border-color: var(--atmo-cobalt-rim);
-  color: #2448c2;
+  background-color: #ffffff;
+  border-color: #d9d9d9;
+  color: rgba(0, 0, 0, 0.88);
 }
 
 body.light .lesson-roadmap-btn:hover {
-  background-color: rgba(235, 242, 255, 0.98);
-  border-color: var(--atmo-cobalt-rim-hover);
-  color: #1836a0;
+  background-color: #fafafa;
+  border-color: #1677ff;
+  color: #1677ff;
 }
 
 .lesson-roadmap-label-mobile {
@@ -8369,19 +8350,18 @@ body.light .liquid-neck-bridge-rim {
     rgba(30, 38, 52, 0.78) 0%,
     rgba(16, 20, 29, 0.86) 100%
   );
-  backdrop-filter: blur(26px) saturate(195%);
-  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.32),
     inset 0 -1px 0 rgba(255, 255, 255, 0.06),
     0 20px 44px -12px rgba(0, 0, 0, 0.72),
     0 6px 16px -6px rgba(0, 0, 0, 0.45);
   overflow: hidden;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
   transition:
-    transform 410ms cubic-bezier(0.22, 1.16, 0.36, 1),
-    opacity 220ms ease,
-    filter 280ms ease;
+    transform 360ms cubic-bezier(0.22, 1.14, 0.36, 1),
+    opacity 200ms ease;
 }
 
 .liquid-neck-menu.is-bottom .liquid-neck-surface {
@@ -8394,39 +8374,33 @@ body.light .liquid-neck-bridge-rim {
 
 .liquid-neck-menu.is-entering.is-bottom .liquid-neck-surface {
   opacity: 0.04;
-  transform: translateY(-16px) scale(0.56, 0.22);
-  filter: blur(6px);
+  transform: translate3d(0, -16px, 0) scale(0.56, 0.22);
 }
 
 .liquid-neck-menu.is-entering.is-top .liquid-neck-surface {
   opacity: 0.04;
-  transform: translateY(16px) scale(0.56, 0.22);
-  filter: blur(6px);
+  transform: translate3d(0, 16px, 0) scale(0.56, 0.22);
 }
 
 .liquid-neck-menu.is-open .liquid-neck-surface {
   opacity: 1;
-  transform: translateY(0) scale(1, 1);
-  filter: blur(0);
+  transform: translate3d(0, 0, 0) scale(1, 1);
 }
 
 .liquid-neck-menu.is-closing .liquid-neck-surface {
   transition:
-    transform 240ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 200ms ease,
-    filter 200ms ease;
+    transform 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 180ms ease;
 }
 
 .liquid-neck-menu.is-closing.is-bottom .liquid-neck-surface {
   opacity: 0;
-  transform: translateY(-15px) scale(0.58, 0.24);
-  filter: blur(5px);
+  transform: translate3d(0, -15px, 0) scale(0.58, 0.24);
 }
 
 .liquid-neck-menu.is-closing.is-top .liquid-neck-surface {
   opacity: 0;
-  transform: translateY(15px) scale(0.58, 0.24);
-  filter: blur(5px);
+  transform: translate3d(0, 15px, 0) scale(0.58, 0.24);
 }
 
 body.light .liquid-neck-surface {
@@ -8483,36 +8457,31 @@ body.light .liquid-neck-surface {
   -webkit-tap-highlight-color: transparent;
   outline: none;
   opacity: 0;
-  filter: blur(3px);
   transition:
-    opacity 210ms ease var(--item-delay-in, 40ms),
-    transform 300ms cubic-bezier(0.22, 1.12, 0.36, 1) var(--item-delay-in, 40ms),
-    filter 210ms ease var(--item-delay-in, 40ms),
+    opacity 190ms ease var(--item-delay-in, 40ms),
+    transform 280ms cubic-bezier(0.22, 1.12, 0.36, 1) var(--item-delay-in, 40ms),
     background-color 140ms ease,
     color 140ms ease;
 }
 
 .liquid-neck-menu.is-bottom .liquid-neck-item {
-  transform: translateY(-7px) scale(0.96);
+  transform: translate3d(0, -7px, 0) scale(0.96);
 }
 
 .liquid-neck-menu.is-top .liquid-neck-item {
-  transform: translateY(7px) scale(0.96);
+  transform: translate3d(0, 7px, 0) scale(0.96);
 }
 
 .liquid-neck-menu.is-open .liquid-neck-item {
   opacity: 1;
-  transform: translateY(0) scale(1);
-  filter: blur(0);
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 .liquid-neck-menu.is-closing .liquid-neck-item {
   opacity: 0;
-  filter: blur(3px);
   transition:
     opacity 130ms ease var(--item-delay-out, 0ms),
-    transform 160ms ease var(--item-delay-out, 0ms),
-    filter 130ms ease var(--item-delay-out, 0ms);
+    transform 160ms ease var(--item-delay-out, 0ms);
 }
 
 .liquid-neck-item:hover {
@@ -8624,6 +8593,7 @@ body.light .liquid-neck-item-check {
     0 12px 32px -8px rgba(0, 0, 0, 0.72),
     0 2px 6px rgba(0, 0, 0, 0.35);
   overflow: visible;
+  contain: layout style;
   will-change: transform;
 }
 
@@ -8653,8 +8623,9 @@ body.light .lg-tab-capsule {
   pointer-events: none;
   z-index: 1;
   opacity: 0;
-  transform-origin: center center;
-  will-change: transform, width, opacity;
+  transform-origin: left center;
+  contain: layout style;
+  will-change: transform, opacity;
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.22) 0%,
@@ -8678,17 +8649,12 @@ body.light .lg-tab-capsule {
 
 /* Lifted / swelled glass lens during press-and-drag (Glisse effect) */
 .lg-tab-lens.is-lifted {
-  top: 1px;
-  height: 58px;
-  border-radius: 29px;
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.30) 0%,
     rgba(255, 255, 255, 0.12) 50%,
     rgba(255, 255, 255, 0.22) 100%
   );
-  backdrop-filter: blur(4px) brightness(1.18) saturate(1.9);
-  -webkit-backdrop-filter: blur(4px) brightness(1.18) saturate(1.9);
   box-shadow:
     inset 0 1.5px 1px rgba(255, 255, 255, 0.68),
     inset 0 -1.5px 1px rgba(255, 255, 255, 0.22),
@@ -8932,13 +8898,11 @@ body.light .lg-quick-orb.is-menu-open {
 @keyframes lg-quick-menu-enter {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.88, 0.72);
-    filter: blur(5px);
+    transform: translate3d(0, 10px, 0) scale(0.88, 0.72);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1, 1);
-    filter: blur(0);
+    transform: translate3d(0, 0, 0) scale(1, 1);
   }
 }
 
@@ -8958,6 +8922,9 @@ body.light .lg-quick-orb.is-menu-open {
   right: 0;
   bottom: 70px;
   width: 236px;
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -8966,8 +8933,8 @@ body.light .lg-quick-orb.is-menu-open {
     rgba(30, 38, 52, 0.86) 0%,
     rgba(16, 20, 29, 0.92) 100%
   );
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.32),
     0 20px 44px -10px rgba(0, 0, 0, 0.76);

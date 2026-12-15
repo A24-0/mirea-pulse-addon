@@ -1,6 +1,7 @@
 export type NavTab = 'lessons' | 'services' | 'quick' | 'settings';
 
 export type QuickServiceId =
+  | 'events'
   | 'schedule'
   | 'my-schedule'
   | 'acs'
