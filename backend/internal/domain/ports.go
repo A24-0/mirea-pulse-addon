@@ -7,6 +7,7 @@ import (
 
 // Store defines durable persistence across users, sessions, preferences, and deadlines.
 type Store interface {
+	ListGroupStudents(context.Context, string, bool) ([]User, error)
 	ListDemoAccounts(ctx context.Context) ([]DemoAccount, error)
 	GetDemoAccount(ctx context.Context, id string) (DemoAccount, error)
 
