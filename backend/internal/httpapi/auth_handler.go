@@ -237,7 +237,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			s.logger.Warn("login_save_student_submissions_failed", "userId", persistedUser.ID, "err", err)
 		}
 	} else if persistedUser.AuthSource == domain.AuthSourceDemo {
-		if err := s.ensureStudentSubmissions(r.Context(), persistedUser, "", targetGroup, nowMSK, false); err != nil {
+		if err := s.ensureStudentSubmissions(r.Context(), persistedUser, "", targetGroup, nowMSK, true); err != nil {
 			s.logger.Warn("login_demo_student_submissions_failed", "userId", persistedUser.ID, "err", err)
 		}
 	}

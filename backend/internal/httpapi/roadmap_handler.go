@@ -125,7 +125,7 @@ func (s *Server) handleGetSubjectRoadmap(w http.ResponseWriter, r *http.Request)
 	}
 	resp.XPPerAssignment = s.cfg.OnTimeSubmissionXP
 	if isAuth {
-		rewards, err := s.store.ListSubmissionXP(r.Context(), authUser.ID)
+		rewards, err := s.studentRewards(r.Context(), authUser)
 		if err != nil {
 			s.writeError(w, 500, "ERR_STORAGE", "Не удалось загрузить XP")
 			return

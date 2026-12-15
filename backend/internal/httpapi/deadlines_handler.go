@@ -730,6 +730,20 @@ func demoStudentSubmissions(userID string, now time.Time) []domain.StudentSubmis
 		return []domain.StudentSubmission{
 			{
 				UserID:           userID,
+				CourseID:         18590,
+				SdoModID:         "demo-942577",
+				IsSubmitted:      true,
+				SubmittedAt:      ts(2026, time.November, 21, 15, 0),
+				GradedAt:         ts(2026, time.November, 22, 10, 0),
+				AnswerStatus:     "Отправлено для оценивания",
+				GradingStatus:    "Оценено",
+				SubmissionStatus: "Отправлено · Оценено",
+				Points:           pts(8),
+				MaxPoints:        pts(10),
+				UpdatedAt:        upd,
+			},
+			{
+				UserID:           userID,
 				CourseID:         18739,
 				SdoModID:         "demo-964050",
 				IsSubmitted:      true,

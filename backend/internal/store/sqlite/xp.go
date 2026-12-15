@@ -24,7 +24,7 @@ func (s *Store) AwardSubmissionXP(ctx context.Context, userID string, activities
 	}
 	defer tx.Rollback()
 	for _, act := range activities {
-		if !eligibleForSubmissionXP(act, now) {
+		if !domain.EligibleForSubmissionXP(act, now) {
 			continue
 		}
 		_, err = tx.ExecContext(ctx, `
@@ -40,16 +40,6 @@ ON CONFLICT(user_id, sdo_mod_id) DO NOTHING`,
 		}
 	}
 	return tx.Commit()
-}
-
-func eligibleForSubmissionXP(act domain.SdoActivity, now time.Time) bool {
-	if strings.TrimSpace(act.SdoModID) == "" || act.SubmittedAt == nil || act.SdoDueAt == nil {
-		return false
-	}
-	if act.SubmittedAt.IsZero() || act.SdoDueAt.IsZero() || act.SubmittedAt.After(*act.SdoDueAt) || act.SubmittedAt.After(now) {
-		return false
-	}
-	return act.IsSubmitted || domain.IsActiveSubmissionStatus(act.AnswerStatus) || domain.IsQuizFinishedStatus(act.AnswerStatus)
 }
 
 func (s *Store) ListSubmissionXP(ctx context.Context, userID string) (map[string]int, error) {

@@ -68,3 +68,38 @@ func TestPersonalGamificationLevelBoundariesAndIsolation(t *testing.T) {
 	srv.cfg.XPPerLevel = 0 // Invalid/disabled interval must never divide by zero.
 	read("level-A", "", 100, 2, 0, 100, 10)
 }
+
+func TestDemoXPAfterRepeatedSync(t *testing.T) {
+	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	srv, cleanup := newTestServer(t, now)
+	defer cleanup()
+	srv.cfg.OnTimeSubmissionXP = 10
+	h := srv.Handler()
+	rec := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{"mode": "demo", "accountId": "demo-efbo-13"})
+	var login domain.AuthLoginResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &login); err != nil || login.SessionToken == "" {
+		t.Fatal("demo login", rec.Code, err)
+	}
+	for i := 0; i < 2; i++ {
+		sync := doReq(t, h, http.MethodPost, "/api/sdo/sync", login.SessionToken, map[string]any{"group": login.User.GroupTitle})
+		if sync.Code != 200 {
+			t.Fatal(sync.Body.String())
+		}
+		rec = doReq(t, h, http.MethodGet, "/api/subjects/roadmap?subjectId=18590", login.SessionToken, nil)
+		var result domain.SubjectRoadmapResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || result.EarnedXP != 10 || result.EarnedPoints != 8 || result.DataSource != "demo" {
+			t.Fatal(rec.Body.String(), err)
+		}
+		statuses := map[string]bool{}
+		for _, node := range result.Nodes {
+			statuses[string(node.Status)] = true
+		}
+		if !statuses["submitted"] || !statuses["overdue"] || !statuses["upcoming"] {
+			t.Fatal(statuses)
+		}
+	}
+	ledger, err := srv.store.ListSubmissionXP(context.Background(), login.User.ID)
+	if err != nil || len(ledger) != 0 {
+		t.Fatal(ledger, err)
+	}
+}
