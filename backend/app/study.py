@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import os
 from datetime import datetime, timezone
 from typing import Any
@@ -10,11 +11,11 @@ from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-from .db import connection
+from .db import connection, engine
 from .roles import identity
 from .study_engine import (
     QUESTION_TYPE_LABELS,
@@ -229,6 +230,8 @@ def _persist_course_pack(
         kind = str(item.get("kind") or "html").strip()
         raw_text = str(item.get("text") or "")
         clean_text = sanitize_material_text(raw_text)
+        if title.lower().startswith("варианты для групп"):
+            clean_text = ""
         base_hash = str(item.get("contentHash") or "").strip()
         chash = (
             sha256_short(f"{base_hash}\n{clean_text}")
@@ -248,9 +251,9 @@ def _persist_course_pack(
             }
         )
 
-    course_hash = sha256_short("|".join(sorted(hash_parts))) if hash_parts else "empty"
+    course_hash = sha256_short("study-v5|" + "|".join(sorted(hash_parts)))
     existing = db.execute(
-        text("SELECT content_hash, status FROM study_courses WHERE moodle_course_id = :cid"),
+        text("SELECT content_hash, status, is_demo FROM study_courses WHERE moodle_course_id = :cid"),
         {"cid": course_id},
     ).mappings().first()
 
@@ -258,7 +261,10 @@ def _persist_course_pack(
         normalized_items[0]["topic"] if normalized_items else f"Курс СДО #{course_id}"
     )
 
-    if existing and existing["status"] == "ready" and existing["content_hash"] == course_hash:
+    if (
+        existing and existing["status"] == "ready" and existing["content_hash"] == course_hash
+        and existing["is_demo"] == is_demo
+    ):
         db.execute(
             text(
                 """
@@ -358,20 +364,14 @@ def _persist_course_pack(
         for c_idx, ch in enumerate(chunk_material(item)):
             all_chunks_to_embed.append((src_id, c_idx, ch["locator"], ch["text"]))
 
-    # Embed chunks in batches via bge-m3 (gracefully stores NULL if Ollama is offline)
-    embeddings: list[list[float] | None] = []
-    chunk_texts = [row[3] for row in all_chunks_to_embed]
-    for start in range(0, len(chunk_texts), 16):
-        embeddings.extend(embed_texts_bge_m3(chunk_texts[start : start + 16]))
-
-    for (src_id, c_idx, loc, c_text), emb in zip(all_chunks_to_embed, embeddings):
+    for src_id, c_idx, loc, c_text in all_chunks_to_embed:
         db.execute(
             text(
                 """
                 INSERT INTO study_chunks (
-                    moodle_course_id, source_id, chunk_index, locator_json, chunk_text, embedding
+                    moodle_course_id, source_id, chunk_index, locator_json, chunk_text
                 )
-                VALUES (:cid, :sid, :cidx, CAST(:loc AS jsonb), :ctext, CAST(:emb AS vector))
+                VALUES (:cid, :sid, :cidx, CAST(:loc AS jsonb), :ctext)
                 """
             ),
             {
@@ -380,7 +380,6 @@ def _persist_course_pack(
                 "cidx": c_idx,
                 "loc": json.dumps(loc, ensure_ascii=False),
                 "ctext": c_text,
-                "emb": json.dumps(emb) if emb is not None else None,
             },
         )
 
@@ -598,7 +597,7 @@ def _load_course_overview(db, course_id: int, ctx: StudentContext, from_cache: b
         "cachedForGroup": from_cache,
         "status": course["status"],
         "sourceCount": course["source_count"],
-        "warning": course["warning_text"],
+        "warning": "" if course["warning_text"].startswith("Часть файлов СДО (") else course["warning_text"],
         "quickRefMd": course["quick_ref_md"],
         "examTraps": course["exam_traps_json"] or [],
         "lastSyncedAt": course["last_synced_at"].isoformat() if course["last_synced_at"] else None,
@@ -743,13 +742,49 @@ def get_study_xp(ctx: StudentContext = Depends(get_student_context), db=Depends(
     }
 
 
+_index_lock = threading.Lock()
+_indexing: set[int] = set()
+
+
+def _index_course(course_id: int):
+    if os.getenv("STUDY_DISABLE_OLLAMA") == "1":
+        return
+    with _index_lock:
+        if course_id in _indexing:
+            return
+        _indexing.add(course_id)
+    try:
+        while True:
+            with engine.connect() as conn:
+                batch = conn.execute(text("""
+                    SELECT id, chunk_text FROM study_chunks
+                    WHERE moodle_course_id=:cid AND embedding IS NULL ORDER BY id LIMIT 8
+                """), {"cid": course_id}).all()
+            if not batch:
+                return
+            vectors = embed_texts_bge_m3([row.chunk_text for row in batch])
+            if not vectors or any(v is None for v in vectors):
+                return
+            with engine.begin() as conn:
+                conn.execute(text("""
+                    UPDATE study_chunks SET embedding=CAST(:value AS vector)
+                    WHERE id=:id AND embedding IS NULL
+                """), [{"id": row.id, "value": json.dumps(vector)}
+                        for row, vector in zip(batch, vectors)])
+    finally:
+        with _index_lock:
+            _indexing.discard(course_id)
+
+
 @router.post("/courses/{course_id}/ingest")
 def ingest_course_materials(
     course_id: int,
+    background: BackgroundTasks,
     payload: ManualIngestRequest,
     ctx: StudentContext = Depends(get_student_context),
-    db=Depends(connection),
+    db=Depends(connection, scope="function"),
 ):
+    background.add_task(_index_course, course_id)
     if course_id < 1:
         raise HTTPException(400, "Некорректный ID курса")
     with course_lock(course_id):
@@ -768,11 +803,13 @@ def ingest_course_materials(
 @router.get("/courses/{course_id}")
 def get_or_build_course(
     course_id: int,
+    background: BackgroundTasks,
     subject: str = Query(""),
     refresh: bool = Query(False),
     ctx: StudentContext = Depends(get_student_context),
-    db=Depends(connection),
+    db=Depends(connection, scope="function"),
 ):
+    background.add_task(_index_course, course_id)
     if course_id < 1:
         raise HTTPException(400, "Выберите предмет")
 
@@ -821,7 +858,21 @@ def get_or_build_course(
                 return _load_course_overview(db, course_id, ctx, from_cache=True)
 
         fetched = _fetch_sdo_materials_from_go(course_id, ctx)
+        if ctx.auth_source != "demo" and fetched.get("demo") is not False:
+            raise HTTPException(502, "Не удалось подтвердить загрузку материалов из СДО.")
         raw_items = fetched.get("items") or []
+        if ctx.auth_source != "demo":
+            previous = db.execute(text("""
+                SELECT src.moodle_mod_id, src.char_count FROM study_sources src
+                JOIN study_courses course USING(moodle_course_id)
+                WHERE src.moodle_course_id=:cid AND NOT course.is_demo AND src.char_count>500
+            """), {"cid":course_id}).all()
+            incoming = {str(item.get("modId")): len(sanitize_material_text(item.get("text") or ""))
+                        for item in raw_items}
+            if previous and (not raw_items or any(
+                key in incoming and incoming[key] < min(size // 10, 300) for key, size in previous
+            )):
+                raise HTTPException(502, "Часть материалов не загрузилась. Сохранена предыдущая версия курса.")
         subject_name = subject.strip() or str(fetched.get("subjectName") or "")
         _persist_course_pack(
             db,

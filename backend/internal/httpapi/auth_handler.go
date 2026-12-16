@@ -295,6 +295,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	user, _ := currentUser(r)
 	sess, hasSess := currentSession(r)
+	if hasSess && user.AuthSource != domain.AuthSourceDemo && r.URL.Query().Get("profile") == "refresh" && sess.MoodleSession != "" {
+		outcome, err := s.mireaAuth.LoginWithMoodleSession(r.Context(), sess.MoodleSession)
+		if err == nil && len(strings.Fields(outcome.DisplayName)) > len(strings.Fields(user.DisplayName)) && outcome.DisplayName != "Студент СДО МИРЭА" {
+			user.DisplayName = outcome.DisplayName
+			user.Email = ""
+			if _, err = s.store.UpsertUser(r.Context(), user); err != nil {
+				s.writeError(w, 500, "ERR_STORE", "Не удалось обновить профиль")
+				return
+			}
+		}
+	}
 	prefs, err := s.store.GetPreferences(r.Context(), user.ID, user.GroupTitle)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "ERR_STORE", "Не удалось загрузить профиль")
@@ -347,7 +358,7 @@ func (s *Server) buildMireaUser(outcome domain.MireaAuthOutcome) (domain.User, s
 	return domain.User{
 		ID:           userID,
 		DisplayName:  outcome.DisplayName,
-		Email:        outcome.Email,
+		Email:        "",
 		StudentCode:  outcome.StudentCode,
 		Role:         domain.RoleStudent,
 		GroupTitle:   outcome.GroupTitle,

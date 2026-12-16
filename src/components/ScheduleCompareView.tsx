@@ -365,7 +365,7 @@ export const ScheduleCompareView: React.FC<ScheduleCompareViewProps> = ({
                 >
                   <MoreOutlined />
                   {mobileDayFreeSlots.length > 0 && (
-                    <span className="m-counter-badge is-blue" style={{ backgroundColor: '#49aa19' }}>
+                    <span className="m-counter-badge is-blue" style={{ backgroundColor: 'var(--pulse-success-fill)' }}>
                       {mobileDayFreeSlots.length}
                     </span>
                   )}
@@ -482,7 +482,7 @@ export const ScheduleCompareView: React.FC<ScheduleCompareViewProps> = ({
                 {mobileDayFreeSlots.length > 0 && (
                   <div className="compare-free-card">
                     <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>
-                      <CheckCircleOutlined style={{ marginRight: 6, color: '#49aa19' }} />
+                      <CheckCircleOutlined style={{ marginRight: 6, color: 'var(--pulse-success-text)' }} />
                       Общие свободные окна ({mobileDayFreeSlots.length})
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -760,7 +760,7 @@ export const ScheduleCompareView: React.FC<ScheduleCompareViewProps> = ({
       {commonFreeSlots.length > 0 && (
         <div className="compare-free-summary">
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-            <CheckCircleOutlined style={{ color: '#49aa19', marginRight: 6 }} />
+            <CheckCircleOutlined style={{ color: 'var(--pulse-success-text)', marginRight: 6 }} />
             Ближайшие общие окна ({commonFreeSlots.length})
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -832,7 +832,7 @@ export const ScheduleCompareView: React.FC<ScheduleCompareViewProps> = ({
                   })}
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {row.isCommonFree ? (
-                      <span className="lesson-type-pill is-pr" style={{ backgroundColor: '#49aa19' }}>
+                      <span className="lesson-type-pill is-pr" style={{ backgroundColor: 'var(--pulse-success-fill)' }}>
                         Общее окно
                       </span>
                     ) : (

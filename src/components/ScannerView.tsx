@@ -223,7 +223,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({ isMobile = false }) =>
           <div className="scanner-overlay-msg">
             <VideoCameraOutlined style={{ fontSize: 32, color: '#1668dc', marginBottom: 10 }} />
             <div>Запрос доступа к камере…</div>
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 6 }}>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', marginTop: 6 }}>
               Подтвердите разрешение в окне браузера
             </div>
           </div>
@@ -232,13 +232,13 @@ export const ScannerView: React.FC<ScannerViewProps> = ({ isMobile = false }) =>
         {(status === 'denied' || status === 'unsupported') && (
           <div className="scanner-overlay-msg">
             <VideoCameraOutlined
-              style={{ fontSize: 32, color: 'rgba(255,255,255,0.45)', marginBottom: 10 }}
+              style={{ fontSize: 32, color: 'rgba(255,255,255,0.72)', marginBottom: 10 }}
             />
             <div style={{ fontWeight: 500 }}>Не удалось запустить камеру</div>
             <div
               style={{
                 fontSize: 12,
-                color: 'rgba(255,255,255,0.45)',
+                color: 'rgba(255,255,255,0.72)',
                 marginTop: 6,
                 maxWidth: 380,
               }}

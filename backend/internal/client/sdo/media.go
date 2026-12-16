@@ -1273,9 +1273,10 @@ func (c *Collector) attachment(ctx context.Context, session, raw string, depth i
 			break
 		}
 	}
-	res := decodeMaterial(reqCtx, data, kind)
 	cancel()
-	return res, nil
+	decodeCtx, stop := context.WithTimeout(ctx, 20*time.Second)
+	defer stop()
+	return decodeMaterial(decodeCtx, data, kind), nil
 }
 
 func extractMediaLinksFromNodes(nodes []*html.Node, base *url.URL, maxLinks int, prioritizeVTT bool) []mediaLink {

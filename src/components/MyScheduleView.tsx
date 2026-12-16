@@ -369,7 +369,7 @@ export const MyScheduleView: React.FC<MyScheduleViewProps> = ({
                         style={{
                           width: 34,
                           height: 34,
-                          color: '#dc4446',
+                          color: 'var(--pulse-danger-text)',
                           borderColor: 'rgba(220, 68, 70, 0.45)',
                         }}
                         title="Убрать"

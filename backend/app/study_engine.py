@@ -2051,6 +2051,60 @@ def _expand_single_book_materials(materials: list[dict[str, Any]]) -> list[dict[
     return expanded if expanded else materials
 
 
+_ADMIN_TERM = re.compile(
+    r"учебный год|^(?:дополнительные материалы|при подготовке|статически типизиро|однородны|статичны|"
+    r"\d+\s*балл|№|кр\b|выполнено|рекомендуемая литература|аттестация|задачи$|"
+    r"время отклика сервера \(|на стороне |реализовать |дисциплина$|материала$|институт$|"
+    r"\d+[.)]\s*|практическое задание|основное содержание|ожидаемый результат|контроль и защита|"
+    r"цель (задания|работы)|контрольная работа|задания (для|текущего)|порядок выбора варианта|"
+    r"необходимо |что |почему |как |создайте |добавьте |последняя строка|базовый курс|"
+    r"операции$|транспонированная |гостиница$|библиотека$)|\bперейти\b", re.I
+)
+
+
+def _context_points(materials: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    terms = re.compile(r"(?<![\w/])(?:shape|ndim|dtype|reshape|arange|zeros|linspace|array|ndarray|numpy|pandas|Spring Boot|Docker Compose|[A-Z][a-z]+[A-Z][A-Za-z0-9]+|[A-Z]{3,8}|[A-Z][a-z]{3,18})(?![\w/])")
+    english = re.compile(r"\b(?:continuous integration|continuous delivery|continuous deployment|source control|version control|automated testing|test automation|deployment pipeline|infrastructure as code|configuration management|load balancing|virtual machines?|microservices|monolith|containers?|architecture|automation|deployment|monitoring|DevOps|Docker|Jenkins|Git|Agile|Scrum|Puppet|Chef|Kanban|HTTP|API|CI|CD)\b", re.I)
+    candidates = {}
+    for mat in materials:
+        for chunk in chunk_material(mat):
+            for line in re.split(r"(?<=[.!?])\s+|[\n|]", chunk["text"]):
+                line = fold_ws(line).strip("•- ")
+                line = re.sub(r"^.*?#\s+", "",line)
+                if re.search(r"In ?\[|Out ?\[|\[Стр|\bотч[её]т|студент|рабочей тетради|работа №",line,re.I):
+                    continue
+                if not 44 <= len(line) <= 210 or not line.endswith((".", "!", "?")):
+                    continue
+                if re.search(r"@|https?:|перейти|уровень|№|[{};]|фамили|пароль|логин|[а-я]\.[а-я]+_|[а-я][a-z]+[а-я]|правообладател|stepik|скачать|примечание|www\.|copyright|preface|publisher|author|chapter|book|ISBN|thank|packt|contents", line, re.I):
+                    continue
+                ru = bool(re.search(r"[а-я]{4}", line))
+                if not ru and not re.search(r"\b(is|are|has|can|will|allows|means|using|used|requires|provides|helps)\b",line,re.I):
+                    continue
+                if ru and not re.search(r"(?:[а-я]{3,}(?:ть|ет|ют|ит|ся|йте|ен[ао]?|ать|ите|ется)|через|для|с помощью|на основе)\b", line, re.I):
+                    continue
+                found = list((terms if ru else english).finditer(line))
+                if not 1 <= len(found) <= 3:
+                    continue
+                for m in found:
+                    term = m.group()
+                    if term in {"Windows", "Linux", "Desktop", "Android", "Microsoft", "Google", "Java", "IDE", "IntelliJ", "System", "String", "User", "Main", "Worker", "PDF"} or line.count(term)>1:
+                        continue
+                    if ru and term not in {"shape","ndim","dtype","reshape","arange","zeros","linspace","array","ndarray","numpy","pandas","NumPy","DataFrame","Numpy","Pandas","Series","Docker","Docker Compose","Spring","Spring Boot","PostgreSQL","Retrofit","JavaFX","React","Gradle","Jenkins","Kubernetes","Maven","Git","Python","Redis","Kafka","Hibernate","Flyway","GitHub","GitLab","MySQL","Android","JUnit","SQLite","ArrayList","HashMap","LocalDate","LocalDateTime","HashSet","TreeMap","LinkedList","Scanner","StringBuilder","FXML","CRUD","API","JDBC","JSON","SQL","REST","HTTP","JPA","XML","CSV","DTO","DAO","JDK","JVM","SDK","CSS","HTML","URL","TCP","UDP","DNS","HTTPS","SSH","YAML","XML","JWT"}:
+                        continue
+                    if (not line[0].isupper() and not line.startswith(term)) or not locate_quote(line,[mat["text"]]):
+                        continue
+                    score = (len(found), abs(len(line)-100))
+                    if term not in candidates or score < candidates[term][0]:
+                        candidates[term] = (score, dict(kind="context", term=term, body=line, quote=line,
+                            locator=chunk["locator"], source_title=mat["title"], source_url=mat["url"]))
+    result = []
+    for _, point in sorted(candidates.values(), key=lambda x:x[0]):
+        if any(p["quote"] == point["quote"] or p["term"].lower()==point["term"].lower() for p in result):
+            continue
+        result.append(point)
+    return result[:10]
+
+
 def build_study_pack(
     course_id: int,
     subject_name: str,
@@ -2059,7 +2113,6 @@ def build_study_pack(
     """Build complete group-shared Study Pack strictly grounded in SDO materials."""
     # Sanitize every material defensively (idempotent if already sanitized on /ingest)
     sanitized_materials: list[dict[str, Any]] = []
-    empty_scan_count = 0
     raw_texts: list[str] = []
 
     for mat in materials:
@@ -2069,8 +2122,6 @@ def build_study_pack(
             raw_texts.append(orig_text)
         if clean_text:
             raw_texts.append(clean_text)
-        else:
-            empty_scan_count += 1
         sanitized_materials.append({**mat, "text": clean_text})
 
     working_materials = _expand_single_book_materials(sanitized_materials)
@@ -2080,6 +2131,16 @@ def build_study_pack(
     mats_by_topic: dict[str, list[dict[str, Any]]] = {}
     for mat in working_materials:
         if not mat["text"]:
+            continue
+        if re.search(r"^варианты для групп|список литературы|^литература по дисциплине", mat.get("title",""), re.I):
+            continue
+        if re.search(r"^источники литературы|^балльно-рейтинговая|^варианты индивидуальных",mat.get("topic",""), re.I):
+            continue
+        if re.search(r"^ГОСТ|требования к (оформлению|структуре) отч[её]та|структурными элементами отчета о нир", mat["text"], re.I):
+            continue
+        if re.search(r"Решение задач на практическом занятии в аудитории по темам",mat["text"]) and not re.search(r"определени|пример|формул",mat["text"],re.I):
+            continue
+        if len(mat["text"])<450 and re.search(r"Срок сдачи:|Открыто с:|ISBN|текст убрать|методические указания к практическим",mat["text"],re.I):
             continue
         topic = fold_ws(mat.get("topic") or mat.get("title") or "Общие материалы")
         if topic not in mats_by_topic:
@@ -2096,9 +2157,15 @@ def build_study_pack(
         seen_topic_stems: set[str] = set()
         for mat in mats_by_topic[topic]:
             pts, tbls, codes = _extract_structured_material(mat)
+            if re.search(r"учебный год|За(ве|в\.)дующий кафедрой|критерии оценивания|при подготовке материала использованы",mat["text"],re.I):
+                pts=[p for p in pts if p["kind"]=="definition" and " это " in p["quote"]]
+            if re.search(r"^(?:ДИСЦИПЛИНА|Файл обновл[её]н МИНОБРНАУКИ|Выполнено:|Открыто с:|Надо сделать:|Зачет выставляется)",mat["text"],re.I):
+                pts=[pt for pt in pts if pt["kind"]=="definition" and re.search(r"\bэто\b",pt["quote"],re.I)]
             tables_by_topic[topic].extend(tbls)
             code_by_topic[topic].extend(codes)
             for pt in pts:
+                if _ADMIN_TERM.search(pt["term"]) or re.search(r"\bперейти\b", pt["body"], re.I):
+                    continue
                 min_q = MIN_TABLE_QUOTE_LEN if pt["kind"] in ("table_row", "slide_group") else MIN_QUOTE_LEN
                 if not locate_quote(pt["quote"], raw_texts, min_len=min_q):
                     continue
@@ -2108,6 +2175,15 @@ def build_study_pack(
                 seen_topic_stems.add(dedup_key)
                 points_by_topic[topic].append(pt)
                 all_points.append(pt)
+
+        assignment = bool(re.search(r"задания|зач[её]т|экзамен|материалы по дисциплине|дополнительные материалы|текущего контроля", topic, re.I))
+        if assignment or len(points_by_topic[topic]) < 3:
+            contexts = _context_points(mats_by_topic[topic])
+            if assignment and (contexts or (re.search("самостоятельной работы",topic,re.I) and not any(" это " in p["quote"] for p in points_by_topic[topic]))):
+                all_points = [pt for pt in all_points if pt not in points_by_topic[topic]]
+                points_by_topic[topic] = []
+            points_by_topic[topic].extend(contexts)
+            all_points.extend(contexts)
 
     chapters: list[dict[str, Any]] = []
     quick_ref_lines: list[str] = [f"# Шпаргалка по курсу «{subject_name}»", ""]
@@ -2174,6 +2250,20 @@ def build_study_pack(
                     lesson_parts.append(f"{step_i}. {step}")
                 lesson_parts.append("")
 
+        if (not t_points and not t_tables) or re.search(r"экзамен|зач[её]т",topic,re.I):
+            prompts = []
+            for source in t_mats:
+                for match in re.finditer(r"(?:^|\s)\d{1,2}(?:\.\d{1,2})?[.)]?\s*((?:[А-ЯЁ][а-яё]+\s+)[^?.!\n]{12,125}[?.])",fold_ws(source["text"])):
+                    item=match[1]
+                    if item in prompts or re.search(r"учебный год|преподаватель|балл|работ[уы]|семестр|аттестаци|отч[её]т|срок|аудитори|оценк|студент|кафедр|институт|вариант|подгрупп",item,re.I):
+                        continue
+                    if item.endswith("?") or re.search(r"экзамен|зач[её]т",topic,re.I):
+                        prompts.append(item)
+            if prompts:
+                lesson_parts.extend(["### Для устной самопроверки",""])
+                lesson_parts.extend("- "+item for item in prompts[:15])
+                lesson_parts.append("")
+
         if t_codes:
             lesson_parts.append("### Примеры кода")
             lesson_parts.append("")
@@ -2194,7 +2284,7 @@ def build_study_pack(
                 lesson_parts.append(f"> {quote_single}")
                 lesson_parts.append(f"> Источник: {src_ref}")
                 lesson_parts.append("")
-        else:
+        elif "### Для устной самопроверки" not in lesson_parts:
             raw_preview = fold_ws(" ".join(m["text"] for m in t_mats))[:700]
             if raw_preview:
                 lesson_parts.append(raw_preview)
@@ -2265,6 +2355,27 @@ def build_study_pack(
             chapter_idx=idx,
         )
 
+        for point in t_points:
+            if point["kind"] != "context" or len(questions) >= 6:
+                continue
+            term = point["term"]
+            sentence = point["quote"].replace(term, "____")
+            others = [p["term"] for p in all_points if p["kind"] == "context" and p["term"].lower()!=term.lower()
+                      and p["term"].lower() not in point["quote"].lower()]
+            question = _finalize_validated_question(
+                course_id=course_id, chapter_idx=idx, q_idx=len(questions),
+                concept_key=slugify_concept(topic, term), concept_title=term,
+                question_type="apply", difficulty="medium",
+                stem=f"Какой термин пропущен в материале курса? «{sentence}»",
+                answer_text=term, distractors=others,
+                hint="Вспомните, о какой технологии идёт речь в этом фрагменте.",
+                explanation=f"В разделе «{topic}» здесь используется термин «{term}».",
+                verified_quote=point["quote"], source_title=point["source_title"],
+                source_url=point["source_url"], locator=point["locator"], raw_texts=raw_texts,
+            )
+            if question:
+                questions.append(question)
+
         # Quick Reference & Exam Traps (strict P0-2 contract WITH locator!)
         if t_points:
             quick_ref_lines.append(f"### {idx}. {topic}")
@@ -2317,19 +2428,10 @@ def build_study_pack(
     if not materials:
         warning_text = "В СДО не найдено учебных материалов по этому предмету."
     elif not chapters:
+        warning_text = "Для глав пока недостаточно учебного текста. Материалы доступны в источниках."
+    elif not any(ch["questions"] for ch in chapters):
         warning_text = (
-            "Загруженные файлы не содержат извлекаемого текстового слоя "
-            "(вероятно, это сканы) — главы не сформированы, но файлы доступны в списке источников."
-        )
-    elif empty_scan_count > 0:
-        warning_text = (
-            f"Часть файлов СДО ({empty_scan_count} шт.) оказалась сканами без текстового слоя "
-            "и не вошла в главы — они отмечены в списке источников."
-        )
-    elif not all_points:
-        warning_text = (
-            "Материалы загружены, но в тексте не нашлось явных определений или структурных блоков "
-            "для автоматических вопросов."
+            "Для теста пока недостаточно материала. Можно открыть конспект и источники."
         )
 
     return {

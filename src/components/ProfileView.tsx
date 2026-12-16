@@ -6,7 +6,6 @@ import {
   CalendarOutlined,
   CheckCircleOutlined,
   CheckOutlined,
-  ClockCircleOutlined,
   CloseOutlined,
   CreditCardOutlined,
   ExclamationCircleOutlined,
@@ -73,8 +72,6 @@ interface ProfileViewProps {
   onTogglePinBreadcrumbs?: (next: boolean) => void;
   showEventStrip?: boolean;
   onToggleShowEventStrip?: (next: boolean) => void;
-  showDeadlinesBlock?: boolean;
-  onToggleShowDeadlinesBlock?: (next: boolean) => void;
   unreadNotificationsCount: number;
   onOpenNotifications: () => void;
   onOpenDigitalPass: () => void;
@@ -205,8 +202,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onTogglePinBreadcrumbs,
   showEventStrip = true,
   onToggleShowEventStrip,
-  showDeadlinesBlock = true,
-  onToggleShowDeadlinesBlock,
   unreadNotificationsCount,
   onOpenNotifications,
   onOpenDigitalPass,
@@ -230,8 +225,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const completedOnboarding = 2 + (stressSet ? 1 : 0);
 
   const displayName = user?.displayName || 'Гость (не авторизован)';
-  const displayEmail = user?.email || 'Войдите для синхронизации профиля и СДО';
-  const studentCode = user?.studentCode || '00Д0000';
+  const displayEmail = user ? user.groupTitle : 'Войдите для синхронизации профиля и СДО';
+  const studentCode = user?.studentCode || 'Не указан';
   const initials = getUserInitials(user?.displayName);
 
   const normalizedPeriodDays = useMemo(
@@ -459,38 +454,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <div className="profile-group-box">
               <button
                 ref={calModeBtnRef}
+                aria-expanded={openMenu === 'calMode'}
                 type="button"
                 disabled={savingPrefs}
-                className={`profile-list-row is-clickable ${openMenu === 'calMode' ? 'is-open-row' : ''}`}
+                className={`profile-list-row profile-calendar-mode is-clickable ${openMenu === 'calMode' ? 'is-open-row' : ''}`}
                 onClick={() => setOpenMenu((m) => (m === 'calMode' ? null : 'calMode'))}
               >
                 <span className="profile-row-left">
                   <CalendarOutlined className="profile-row-icon" />
-                  <span>Режим календаря</span>
+                  <span>В календаре</span>
                 </span>
                 <span className="profile-row-right">
                   <span>{calModeLabel}</span>
-                  <span style={{ fontSize: 12 }}>⌄</span>
+                  <RightOutlined rotate={openMenu === 'calMode' ? -90 : 90} aria-hidden="true" />
                 </span>
               </button>
-
-              <div className="profile-list-row">
-                <span className="profile-row-left">
-                  <ClockCircleOutlined className="profile-row-icon" />
-                  <span>Дедлайны в журнале</span>
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={showDeadlinesBlock}
-                  aria-label="Показывать блок дедлайнов на главной странице"
-                  data-testid="toggle-deadlines-block"
-                  className={`m-ant-switch ${showDeadlinesBlock ? 'is-checked' : ''}`}
-                  onClick={() => onToggleShowDeadlinesBlock?.(!showDeadlinesBlock)}
-                >
-                  <span className="m-ant-switch-handle" />
-                </button>
-              </div>
 
               <button
                 type="button"
@@ -1089,7 +1067,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               Укажите ударение в фамилии, чтобы преподаватели правильно произносили ваше имя на перекличке:
             </p>
             <div style={{ fontSize: 20, fontWeight: 600, textAlign: 'center', margin: '12px 0 18px' }}>
-              {user?.displayName || 'Студентов Алексей Борисович'}
+              {displayName}
             </div>
             <button
               type="button"

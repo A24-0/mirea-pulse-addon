@@ -463,7 +463,7 @@ def test_five_real_mirea_sdo_materials_and_zero_leak(client, monkeypatch):
     assert len(overview["chapters"]) == 5
     chapter_titles = [c["title"] for c in overview["chapters"]]
     assert "6. Сканированный архив" not in chapter_titles
-    assert "скан" in overview["warning"].lower()
+    assert overview["warning"] == ""
 
     # Empty scan IS visible in sources with parseStatus == 'empty_scan' and charCount == 0
     scan_src = next(s for s in overview["sources"] if s["modId"] == "pdf-empty-scan")
@@ -849,3 +849,77 @@ def test_supports_more_than_12_topics(client, monkeypatch):
     )
     assert r.status_code == 200
     assert len(r.json()["chapters"]) == 15
+
+def test_live_course_replaces_demo_even_with_matching_hash(client, monkeypatch):
+    from app import study
+    from app.db import connection
+    from app.main import app
+
+    monkeypatch.setenv("STUDY_DISABLE_OLLAMA", "1")
+    path = "/api/study/courses/18688"
+    headers = _headers("00Д0001", "ЭФБО-13-24")
+    assert client.post(path + "/ingest", json=SAMPLE_MATERIALS, headers=headers).json()["demo"]
+    db = app.dependency_overrides[connection]()
+    db.execute(sql_text("UPDATE study_courses SET warning_text=:w WHERE moodle_course_id=18688"),
+               {"w": "Часть файлов СДО (3 шт.) оказалась сканами без текстового слоя"})
+    assert client.get(path, headers=headers).json()["warning"] == ""
+    ctx = study.StudentContext(user_id="student", student_key="student", group_title="ЭФБО-13-24",
+                               auth_source="mirea")
+    app.dependency_overrides[study.get_student_context] = lambda: ctx
+    try:
+        monkeypatch.setattr(study, "_fetch_sdo_materials_from_go", lambda *_: SAMPLE_MATERIALS)
+        assert client.get(path).status_code == 502
+        monkeypatch.setattr(study, "_fetch_sdo_materials_from_go",
+                            lambda *_: {**SAMPLE_MATERIALS, "demo": False})
+        result = client.get(path).json()
+        assert result["demo"] is False
+        assert result["chapters"]
+        assert result["warning"] == ""
+    finally:
+        app.dependency_overrides.pop(study.get_student_context)
+
+
+def test_real_source_context_and_assessment_noise():
+    materials = [dict(title="Материалы", url="https://online-edu.mirea.ru/course/view.php?id=42",
+                      topic="Задания текущего контроля", text="""Практическое задание | Прочитайте текст.
+Для изоляции приложений в этом проекте применяется Docker.
+Программа получает записи из PostgreSQL с помощью параметризованного запроса.
+Приложение использует JDBC для подключения к базе данных.
+Веб-сервер обрабатывает запросы через протокол HTTP.""")]
+    chapter = study_engine.build_study_pack(42, "Предмет", materials)["chapters"][0]
+    assert len(chapter["questions"]) >= 3
+    for q in chapter["questions"]:
+        assert q["verified_quote"] in materials[0]["text"]
+        assert q["concept_title"] not in q["stem"]
+        assert q["source_url"] == materials[0]["url"]
+    materials[0]["text"] = "Выполнено: Получить оценку. Срок сдачи: пятница. 5 баллов за отчёт."
+    assert not study_engine.build_study_pack(42, "Предмет", materials)["chapters"]
+
+
+def test_exam_prompts_without_answer_key():
+    material = dict(title="Экзамен", topic="Зачет (экзамен)", url="https://online-edu.mirea.ru/",
+                    text="1.1 Формула полной вероятности. 1.2 Формула Байеса и её применение.")
+    pack = study_engine.build_study_pack(51, "Математика", [material])
+    assert "Для устной самопроверки" in pack["chapters"][0]["lesson_md"]
+    assert not pack["chapters"][0]["questions"]
+
+
+def test_incomplete_refresh_keeps_chapters(client, monkeypatch):
+    from app import study
+    from app.main import app
+
+    monkeypatch.setenv("STUDY_DISABLE_OLLAMA","1")
+    app.dependency_overrides[study.get_student_context] = lambda: study.StudentContext(
+        user_id="test",student_key="test",group_title="group",auth_source="mirea")
+    try:
+        path="/api/study/courses/99421"
+        source={**SAMPLE_MATERIALS["items"][0]}
+        source["text"]="\n".join(item["text"] for item in SAMPLE_MATERIALS["items"])
+        monkeypatch.setattr(study,"_fetch_sdo_materials_from_go",lambda *_:dict(demo=False,items=[source]))
+        first=client.get(path).json()
+        assert first["chapters"]
+        source["text"]=""
+        assert client.get(path+"?refresh=true").status_code==502
+        assert client.get(path).json()["chapters"]==first["chapters"]
+    finally:
+        app.dependency_overrides.pop(study.get_student_context)

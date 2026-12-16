@@ -77,7 +77,7 @@ export const DigitalPassView: React.FC<DigitalPassViewProps> = ({
           <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 600 }}>Установка приложения</h3>
           <p style={{ margin: '0 0 18px', color: 'var(--ant-color-text-secondary)', fontSize: 14 }}>
             Функция NFC поддерживается большинством{' '}
-            <span style={{ color: '#49aa19', fontWeight: 500 }}>
+            <span style={{ color: 'var(--pulse-success-text)', fontWeight: 500 }}>
               <AndroidOutlined /> Android
             </span>
             -устройств. Для её использования скачайте приложение из магазина.

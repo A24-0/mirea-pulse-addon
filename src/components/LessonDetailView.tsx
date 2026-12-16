@@ -429,13 +429,13 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
               <div className="detail-rows">
                 <div className="detail-row">
                   <span className="detail-label">Посещено занятий (+)</span>
-                  <span className="detail-value" style={{ color: '#49aa19', fontWeight: 600 }}>
+                  <span className="detail-value" style={{ color: 'var(--pulse-success-text)', fontWeight: 600 }}>
                     {stats.present}
                   </span>
                 </div>
                 <div className="detail-row">
                   <span className="detail-label">Пропущено занятий (Н)</span>
-                  <span className="detail-value" style={{ color: '#dc4446', fontWeight: 600 }}>
+                  <span className="detail-value" style={{ color: 'var(--pulse-danger-text)', fontWeight: 600 }}>
                     {stats.absent}
                   </span>
                 </div>
@@ -653,13 +653,13 @@ export const LessonDetailView: React.FC<LessonDetailViewProps> = ({
             <div className="detail-rows">
               <div className="detail-row">
                 <span className="detail-label">Посещено занятий (+)</span>
-                <span className="detail-value" style={{ color: '#49aa19', fontWeight: 600 }}>
+                <span className="detail-value" style={{ color: 'var(--pulse-success-text)', fontWeight: 600 }}>
                   {stats.present}
                 </span>
               </div>
               <div className="detail-row">
                 <span className="detail-label">Пропущено занятий (Н)</span>
-                <span className="detail-value" style={{ color: '#dc4446', fontWeight: 600 }}>
+                <span className="detail-value" style={{ color: 'var(--pulse-danger-text)', fontWeight: 600 }}>
                   {stats.absent}
                 </span>
               </div>

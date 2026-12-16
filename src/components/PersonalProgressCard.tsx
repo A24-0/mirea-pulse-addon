@@ -1,3 +1,4 @@
+import { Rewards } from './Rewards';
 import { useEffect, useState } from 'react';
 import { ThunderboltOutlined, ReloadOutlined } from '@ant-design/icons';
 import * as apiClient from '../api/client';
@@ -125,6 +126,7 @@ export function PersonalProgressCard({
                   : 'За сдачи вовремя'}
             </span>
           </div>
+          {!compact && <Rewards count={data.rewardedAssignments} study={studyXp} level={level} />}
         </>
       )}
     </section>

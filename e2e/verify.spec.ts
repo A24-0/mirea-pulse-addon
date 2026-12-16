@@ -48,6 +48,9 @@ test.describe('new_pulse E2E verification', () => {
     // Проверка сохранения сессии после перезагрузки страницы (в т.ч. восстановление по HttpOnly-куке)
     await page.evaluate(() => localStorage.removeItem('pulse_session_token_v1'));
     await page.reload();
+    const schedule = page.getByRole('tab', { name: 'Расписание', exact: true });
+    await expect(schedule).toHaveAttribute('aria-selected', 'true', { timeout: 12000 });
+    await schedule.press('ArrowRight');
     await expect(page.locator('.deadline-card').first()).toBeVisible({ timeout: 12000 });
     await expect(authTitle).toHaveCount(0);
 
@@ -63,6 +66,7 @@ test.describe('new_pulse E2E verification', () => {
 
     if (testInfo.project.name === 'mobile') {
       // На мобилке выбор периода работает через Liquid Glass Neck Select без артефактов выделения и SVG feColorMatrix
+      await page.getByRole('tab', {name:'Дедлайны',exact:true}).click();
       const neckTrigger = page.locator('[data-testid="deadlines-period-neck-select"]');
       await expect(neckTrigger).toBeVisible();
       const triggerSelect = await neckTrigger.evaluate((el) => window.getComputedStyle(el).userSelect);
@@ -83,6 +87,7 @@ test.describe('new_pulse E2E verification', () => {
       await expect(calendar).toBeVisible();
       await page.getByRole('button', { name: 'Скрыть календарь' }).click();
       await expect(calendar).toBeHidden();
+      await page.getByRole('tab', {name:'Дедлайны',exact:true}).click();
       const tab30 = page.getByRole('tab', { name: /30 дней/i }).first();
       if (await tab30.isVisible().catch(() => false)) {
         await tab30.click();
@@ -116,15 +121,28 @@ test.describe('new_pulse E2E verification', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Мобильный календарь: liquid-анимация открытия и закрытия без сбоев', async ({
-    page,
-    browserName: _browserName,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'Мобильный календарь проверяется на mobile viewport');
-
+  test('Календарь: открытие, выбор даты на ПК и мобильная анимация', async ({ page }, testInfo) => {
     const errors = trackRuntimeErrors(page);
     await page.goto('/');
     await loginWithDemoAccount(page);
+
+    if (testInfo.project.name === 'desktop') {
+      const panel = page.locator('#desktop-calendar');
+      const toggle = page.locator('button[aria-controls="desktop-calendar"]');
+      await expect(panel).toBeHidden();
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(panel).toBeVisible();
+      const day = panel.locator('.calendar-day-cell:not(.is-outside):not(.is-selected)').first();
+      const number = await day.locator('.calendar-day-num').innerText();
+      await day.click();
+      await expect(panel.locator('.is-selected .calendar-day-num')).toHaveText(number);
+      await toggle.click();
+      await expect(panel).toBeHidden();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(errors).toEqual([]);
+      return;
+    }
 
     const openCalBtn = page.getByRole('button', { name: 'Открыть календарь' });
     await expect(openCalBtn).toBeVisible();
@@ -170,14 +188,30 @@ test.describe('new_pulse E2E verification', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Мобильный Liquid Tab Bar: равная высота, зазор, переключение и настройка правой кнопки', async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'Liquid Tab Bar проверяется на mobile viewport');
-
+  test('Навигация: переключение разделов и настройка быстрого доступа', async ({ page }, testInfo) => {
     const errors = trackRuntimeErrors(page);
     await page.goto('/');
     await loginWithDemoAccount(page);
+
+    if (testInfo.project.name === 'desktop') {
+      const nav = page.locator('.pulse-nav-btn');
+      await nav.filter({ hasText: 'Сервисы' }).click();
+      await expect(page).toHaveURL(/\/services$/);
+      await expect(page.locator('.pulse-nav-btn.is-active')).toHaveText('Сервисы');
+      const quick = page.locator('.pulse-nav-btn[title*="Быстрый доступ"]');
+      await quick.click({ button: 'right' });
+      const option = page.locator('.header-quick-dropdown .profile-pop-item:not(.is-active)').first();
+      const title = await option.innerText();
+      await option.click();
+      await expect(quick).toContainText(title.trim());
+      const target = page.url();
+      await nav.filter({ hasText: 'Мои занятия' }).click();
+      await expect(page).toHaveURL(/visiting-logs/);
+      await quick.click();
+      await expect(page).toHaveURL(target);
+      expect(errors).toEqual([]);
+      return;
+    }
 
     const capsule = page.locator('.lg-tab-capsule');
     const quickOrb = page.locator('[data-testid="mobile-quick-orb"]');

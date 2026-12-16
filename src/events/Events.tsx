@@ -85,7 +85,7 @@ function Saved({event, active, toggle}: {event: Entry; active: boolean; toggle: 
 function StudentEvents({ path, go }: { path: string; go: Go }) {
   const mine = useApi<string[]>('/me/participations');
   const certs = useApi<Certificate[]>('/me/certificates');
-  const { picks, failed, refining, chosen, apply, direction, actual } = usePicks();
+  const { picks, chosen, apply, direction, actual } = usePicks();
   const [field, setField] = useState(direction);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(chosen);
@@ -103,6 +103,7 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
   const savedKey = useStorageKey('saved');
   const readSaved = () => (localStorage.getItem(savedKey) || '').split(',').filter(Boolean);
   const [saved, setSaved] = useState(readSaved);
+  const [filtersVisible, setFiltersVisible] = useState(false);
   const [onlySaved, setOnlySaved] = useState(false);
   const [open, setOpen] = useState(false);
   const [soon, setSoon] = useState(false);
@@ -251,7 +252,6 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
               Интересы{chosen.length > 0 ? ' · ' + chosen.length : ''}
             </button>
           </div>
-          <Board />
           {editing && (
             <section className="ev-preferences ev-pref-panel" aria-label="Настройка интересов">
               <div className="ev-pref-section">
@@ -367,18 +367,24 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
                 </button>
               ))}
             </div>
+            {filter === 0 && (
+              <button className="pulse-btn ev-filter-toggle" aria-expanded={filtersVisible}
+                onClick={() => setFiltersVisible(!filtersVisible)}>
+                <SettingOutlined aria-hidden="true" /> Фильтры{[open, onlySaved, soon].filter(Boolean).length > 0 && ` · ${[open, onlySaved, soon].filter(Boolean).length}`}
+              </button>
+            )}
             <label className="ev-search">
               <SearchOutlined />
               <input
                 type="search"
                 aria-label="Поиск мероприятий"
-                placeholder="Название или дисциплина"
+                placeholder="Поиск"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
           </div>
-          {filter === 0 && <div className="ev-chips ev-tools">
+          {filter === 0 && filtersVisible && <div className="ev-chips ev-tools">
             <button aria-pressed={open} onClick={() => setOpen(!open)}><ClockCircleOutlined /> Открыта регистрация</button>
             <button aria-pressed={onlySaved} onClick={() => setOnlySaved(!onlySaved)}><StarOutlined /> Избранное · {active.filter(e => saved.includes(e.id)).length}</button>
             <button aria-pressed={soon} onClick={() => setSoon(!soon)}><SortAscendingOutlined /> Сначала ближайшие сроки</button>
@@ -411,8 +417,7 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
                 <ClockCircleOutlined /> Регистрация до {date(deadlines[lead.id], true)} {!dateOnly(lead.id) && 'в ' + clock(deadlines[lead.id]) + ' МСК'}
               </span>
               <h2>{lead.title}</h2>
-              <span className="ev-description">{lead.description}</span>
-              {lead.reason && <span className="ev-description">{lead.reason}</span>}
+              <span className="ev-description">{lead.reason || lead.description}</span>
               <span className="ev-cta">
                 Подробнее <ArrowRightOutlined />
               </span>
@@ -434,15 +439,6 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
                           ? 'По вашим дисциплинам'
                           : 'Все мероприятия'}
             </h2>
-            <small>
-              {failed && filter === 0
-                ? 'ИИ недоступен · МСК'
-                : refining && filter === 0
-                  ? 'Уточняем подборку · МСК'
-                : picks?.[0]?.mode === 'subjects'
-                  ? 'По предметам · МСК'
-                  : picks?.[0]?.mode === 'rag' ? 'RAG · время МСК' : picks?.[0]?.mode === 'vector' ? 'По смыслу · МСК' : 'Время МСК'}
-            </small>
           </div>}
           <div className="ev-list">
             {rows
@@ -536,6 +532,7 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
               </button>
             </div>
           )}
+          <Board />
         </>
       )}
     </section>

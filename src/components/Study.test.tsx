@@ -260,7 +260,7 @@ describe('Study Studio', () => {
     const { container } = render(<Study course={77101} user="u1" subject="Инструменты девопс" />);
 
     await user.click(screen.getByRole('button', { name: /Учебный модуль/i }));
-    await screen.findByText('Кэш группы ЭФБО-13-24');
+    await screen.findByText('Материалы группы ЭФБО-13-24');
     expect(screen.getByText('Git и контейнеризация')).toBeTruthy();
     expect(screen.getByText('CI/CD пайплайны')).toBeTruthy();
 
@@ -325,7 +325,7 @@ describe('Study Studio', () => {
       'Что такое контейнер?'
     );
     await user.click(screen.getByRole('button', { name: 'Спросить' }));
-    await screen.findByText('Семантический поиск bge-m3');
+    await screen.findByText('Поиск по смыслу');
     expect(screen.getByText('Контейнер — запущенный экземпляр образа.')).toBeTruthy();
     expect(screen.getByText('Контейнер — изолированный экземпляр приложения.')).toBeTruthy();
 

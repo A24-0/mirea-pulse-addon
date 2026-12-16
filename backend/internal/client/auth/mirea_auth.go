@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -157,11 +158,22 @@ func (c *Client) LoginWithCredentials(ctx context.Context, username, password st
 
 	startURL := c.sdoBase + "/auth/oidc/?source=loginpage"
 	body, finalURL, status, err := c.doRequest(ctx, httpClient, http.MethodGet, startURL, nil, "")
+	var timeout net.Error
+	if err != nil && ctx.Err() == nil && errors.As(err, &timeout) && timeout.Timeout() {
+		httpClient.Jar, _ = cookiejar.New(nil)
+		body, finalURL, status, err = c.doRequest(ctx, httpClient, http.MethodGet, startURL, nil, "")
+	}
 	if err != nil {
-		c.ssoBreaker.RecordFailure()
+		message := "Не удалось открыть страницу входа МИРЭА. Проверьте подключение к интернету."
+		if errors.As(err, &timeout) && timeout.Timeout() {
+			message = "Страница входа МИРЭА не ответила вовремя. Пароль не отправлен. Попробуйте позже."
+		}
+		if ctx.Err() == nil {
+			c.ssoBreaker.RecordFailure()
+		}
 		return domain.MireaAuthOutcome{}, &domain.AuthError{
 			Code:    "ERR_UPSTREAM_UNAVAILABLE",
-			Message: "Не удалось подключиться к серверу авторизации МИРЭА",
+			Message: message,
 			Cause:   domain.ErrUpstreamUnavailable,
 		}
 	}
@@ -540,11 +552,11 @@ func (c *Client) fetchProfileWithClient(ctx context.Context, httpClient *http.Cl
 	name, group, email, code := parseMoodleProfileHTML(body)
 
 	// Fetch /user/profile.php when group or student name wasn't present on /my/.
-	if group == "" || name == "" {
+	if group == "" || len(strings.Fields(name)) < 3 {
 		profBody, profURL, profStatus, profErr := c.doRequest(ctx, httpClient, http.MethodGet, c.sdoBase+"/user/profile.php", nil, myURL)
 		if profErr == nil && profStatus == 200 && !isUnauthenticatedMoodlePage(profBody, profURL) {
 			pName, pGroup, pEmail, pCode := parseMoodleProfileHTML(profBody)
-			if name == "" {
+			if len(strings.Fields(pName)) > len(strings.Fields(name)) {
 				name = pName
 			}
 			if group == "" {
@@ -560,11 +572,11 @@ func (c *Client) fetchProfileWithClient(ctx context.Context, httpClient *http.Cl
 	}
 
 	// Fallback to /user/edit.php when group code is still missing after /my/ and /user/profile.php.
-	if group == "" {
+	if group == "" || len(strings.Fields(name)) < 3 {
 		editBody, editURL, editStatus, editErr := c.doRequest(ctx, httpClient, http.MethodGet, c.sdoBase+"/user/edit.php", nil, c.sdoBase+"/user/profile.php")
 		if editErr == nil && editStatus == 200 && !isUnauthenticatedMoodlePage(editBody, editURL) {
 			eName, eGroup, eEmail, eCode := parseMoodleProfileHTML(editBody)
-			if name == "" {
+			if len(strings.Fields(eName)) >= 3 || len(strings.Fields(eName)) > len(strings.Fields(name)) {
 				name = eName
 			}
 			if group == "" {
@@ -846,19 +858,48 @@ func extractMoodleLoginForm(htmlBody string, baseURL *url.URL) (string, map[stri
 	return resolveURL(baseURL, attrVal(form, "action")), fields
 }
 
+func profileFields(doc *html.Node) string {
+	parts := map[string]string{}
+	var visit func(*html.Node)
+	visit = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "input" {
+			key := attrVal(n, "name")
+			switch key {
+			case "firstname", "lastname", "middlename", "patronymic":
+				parts[key] = strings.TrimSpace(attrVal(n, "value"))
+			}
+		}
+		for child := n.FirstChild; child != nil; child = child.NextSibling {
+			visit(child)
+		}
+	}
+	visit(doc)
+	if parts["firstname"] == "" || parts["lastname"] == "" {
+		return ""
+	}
+	middle := parts["middlename"]
+	if middle == "" {
+		middle = parts["patronymic"]
+	}
+	if strings.HasSuffix(strings.ToLower(parts["firstname"]), " "+strings.ToLower(middle)) {
+		middle = ""
+	}
+	return cleanProfileName(parts["lastname"] + " " + parts["firstname"] + " " + middle)
+}
+
 func parseMoodleProfileHTML(htmlBody string) (displayName, groupTitle, email, studentCode string) {
 	doc, err := html.Parse(strings.NewReader(htmlBody))
 	if err == nil {
-		for _, cls := range []string{"usertext", "userfullname", "page-header-headings"} {
-			if txt := cleanProfileName(findElementTextByClass(doc, cls)); txt != "" {
+		displayName = profileFields(doc)
+		for _, cls := range []string{"userfullname", "usertext"} {
+			if txt := cleanProfileName(findElementTextByClass(doc, cls)); len(strings.Fields(txt)) > len(strings.Fields(displayName)) {
 				displayName = txt
-				break
 			}
 		}
-		if displayName == "" {
+		if len(strings.Fields(displayName)) < 3 {
 			if h1 := findTagText(doc, "h1"); h1 != "" {
 				cand := cleanProfileName(h1)
-				if cand != "" && !strings.Contains(strings.ToLower(cand), "личный кабинет") && !strings.Contains(strings.ToLower(cand), "dashboard") {
+				if (displayName == "" || (len(strings.Fields(cand)) == 3 && strings.Contains(cand, strings.Fields(displayName)[0]))) && !strings.Contains(strings.ToLower(cand), "личный кабинет") && !strings.Contains(strings.ToLower(cand), "dashboard") {
 					displayName = cand
 				}
 			}
@@ -919,7 +960,7 @@ func cleanProfileName(raw string) string {
 	s := strings.Join(strings.Fields(raw), " ")
 	s = strings.TrimSpace(s)
 	low := strings.ToLower(s)
-	if s == "" || strings.Contains(low, "сдо мирэа") || strings.Contains(low, "личный кабинет") || strings.Contains(low, "вход") {
+	if s == "" || strings.Contains(s, "@") || strings.Contains(low, "сдо мирэа") || strings.Contains(low, "личный кабинет") || strings.Contains(low, "вход") {
 		return ""
 	}
 	if m := groupCodeRegex.FindString(s); m != "" {

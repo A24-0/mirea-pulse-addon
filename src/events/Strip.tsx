@@ -51,6 +51,7 @@ function StudentStrip({ go }: { go: Go }) {
         <b>
           {chosen.length ? 'По интересам' : picks?.length ? 'По вашим дисциплинам' : 'Мероприятия'}
         </b>
+        <button className="ev-strip-link" onClick={() => go(feed)}>Все мероприятия <RightOutlined /></button>
       </div>
       {!list.data ? (
         <Feedback {...list} />
@@ -63,7 +64,6 @@ function StudentStrip({ go }: { go: Go }) {
               <Badge event={e} />
               <span>
                 <b>{e.title}</b>
-                {e.reason && <small>{e.reason}</small>}
                 <small>
                   До {date(e.endsAt, true)} · {e.organizer}
                 </small>

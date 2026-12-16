@@ -77,7 +77,6 @@ const LS_NOTIF_KEY = 'new_pulse_notifications_v1';
 const LS_SCANNER_NAV_KEY = 'new_pulse_scanner_in_nav_v1';
 const LS_PIN_BREADCRUMB_KEY = 'new_pulse_pin_breadcrumb_v1';
 const LS_EVENT_STRIP_KEY = 'new_pulse_show_event_strip_v1';
-const LS_DEADLINES_BLOCK_KEY = 'new_pulse_show_deadlines_block_v1';
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -266,9 +265,6 @@ export function App() {
   const [showEventStrip, setShowEventStrip] = useState<boolean>(() =>
     loadJson(LS_EVENT_STRIP_KEY, true)
   );
-  const [showDeadlinesBlock, setShowDeadlinesBlock] = useState<boolean>(() =>
-    loadJson(LS_DEADLINES_BLOCK_KEY, true)
-  );
 
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [breadcrumbMenuOpen, setBreadcrumbMenuOpen] = useState(false);
@@ -352,6 +348,11 @@ export function App() {
         const me = await getMe();
         if (active) {
           setAuthUser(me.user);
+          if (me.user.sdoConnected && me.user.authSource !== 'demo' && me.user.displayName.trim().split(/\s+/).length < 3) {
+            void getMe(true).then(({user}) => {
+              if (active) setAuthUser(previous => previous?.id === user.id ? user : previous);
+            }).catch(() => undefined);
+          }
           setPreferences(me.preferences);
           setAuthModalOpen(false);
         }
@@ -725,14 +726,6 @@ export function App() {
   }, [showEventStrip]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(LS_DEADLINES_BLOCK_KEY, JSON.stringify(showDeadlinesBlock));
-    } catch {
-      // ignore
-    }
-  }, [showDeadlinesBlock]);
-
-  useEffect(() => {
     const apply = () => {
       const prefersLight =
         window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
@@ -796,7 +789,6 @@ export function App() {
     localStorage.removeItem(LS_SCANNER_NAV_KEY);
     localStorage.removeItem(LS_PIN_BREADCRUMB_KEY);
     localStorage.removeItem(LS_EVENT_STRIP_KEY);
-    localStorage.removeItem(LS_DEADLINES_BLOCK_KEY);
     setAttendanceOverrides({});
     setColoredTags(true);
     setQuickServiceId('maps');
@@ -805,7 +797,6 @@ export function App() {
     setScannerInNav(true);
     setPinBreadcrumbs(true);
     setShowEventStrip(true);
-    setShowDeadlinesBlock(true);
     navigate(`/lessons/visiting-logs?date=${todayIso}`);
   };
 
@@ -921,6 +912,7 @@ export function App() {
     if (pathname.startsWith('/lessons')) {
       return (
         <VisitingLogsView
+          deadlinesView={searchParams.get('view') === 'deadlines'}
           go={navigate}
           isMobile={isMobile}
           selectedDate={selectedDate}
@@ -955,7 +947,6 @@ export function App() {
           onOpenSdoAuth={() => openAuthModalWithTab('sdo_session')}
           prefsError={prefsError}
           showEventStrip={showEventStrip}
-          showDeadlinesBlock={showDeadlinesBlock}
           isExpanded={isExpanded}
           onToggleExpand={() => setIsExpanded((v) => !v)}
         />
@@ -1102,8 +1093,6 @@ export function App() {
         onTogglePinBreadcrumbs={setPinBreadcrumbs}
         showEventStrip={showEventStrip}
         onToggleShowEventStrip={setShowEventStrip}
-        showDeadlinesBlock={showDeadlinesBlock}
-        onToggleShowDeadlinesBlock={setShowDeadlinesBlock}
         unreadNotificationsCount={unreadNotificationsCount}
         onOpenNotifications={() => navigate('/settings/notifications')}
         onOpenDigitalPass={() => navigate('/settings/digital-pass')}
@@ -1201,7 +1190,7 @@ export function App() {
                         handleLogout();
                       }}
                     >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#dc4446' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--pulse-danger-text)' }}>
                         <LogoutOutlined />
                         <span>Выйти</span>
                       </span>

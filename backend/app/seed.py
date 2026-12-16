@@ -122,3 +122,20 @@ with engine.begin() as db:
     for event in events():
         if not db.scalar(text("SELECT id FROM events WHERE id=:id"), {"id": event.id}):
             sync(db, event)
+
+if os.getenv("PULSE_DEMO") == "1":
+    with engine.begin() as db:
+        for student, label, title, description in [
+            ("sample-metro", "Ким М. О.", "Метро", "Ищем аналитика данных и разработчика на Python"),
+            ("sample-map", "Орлов И. С.", "Город на карте", "Нужны дизайнер интерфейсов и разработчик на React"),
+        ]:
+            args = dict(student=student, label=label, title=title, description=description)
+            team = db.scalar(text("""INSERT INTO teams(event_id,title,description)
+                VALUES ('data',:title,:description) ON CONFLICT DO NOTHING RETURNING id"""), args)
+            if team:
+                db.execute(text("""INSERT INTO community_profiles VALUES (:student,:label,'demo:sample')
+                    ON CONFLICT DO NOTHING"""), args)
+                db.execute(text("""INSERT INTO participation(student,event_id) VALUES (:student,'data')
+                    ON CONFLICT DO NOTHING"""), args)
+                db.execute(text("""INSERT INTO team_members VALUES (:student,'data',:team)"""),
+                           {**args, "team": team})

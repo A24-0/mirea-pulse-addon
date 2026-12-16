@@ -1,0 +1,116 @@
+.my-day {
+  color: var(--ant-color-text);
+  font-size: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 14px;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.my-day summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.my-day .day-preview {
+  margin-left: auto;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+}
+.my-day small {
+  display: block;
+  color: var(--ant-color-text-secondary);
+  margin: 10px 0;
+}
+.my-day button {
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--ant-color-link);
+  cursor: pointer;
+  padding: 6px 0;
+}
+.day-job {
+  border-top: 1px solid var(--ant-color-border-secondary);
+  padding: 10px 0;
+  display: grid;
+  gap: 4px;
+}
+.day-job div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.day-job input,
+.day-job select {
+  background: var(--ant-color-bg-container);
+  color: inherit;
+  border: 1px solid var(--ant-color-border);
+  border-radius: 8px;
+  padding: 6px;
+  font: inherit;
+}
+.day-job summary {
+  font-weight: 400;
+  color: var(--ant-color-text-secondary);
+  font-size: 13px;
+  padding: 4px 0;
+}
+.day-job details[open] summary {
+  margin-bottom: 6px;
+}
+.my-day > summary {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 22px;
+}
+.my-day > summary::-webkit-details-marker {
+  display: none;
+}
+.my-day > summary > .anticon:first-child {
+  color: var(--ant-color-link);
+  font-size: 17px;
+}
+.my-day > summary > .anticon:last-child {
+  font-size: 11px;
+  color: var(--ant-color-text-secondary);
+}
+.my-day[open] > summary {
+  padding-bottom: 10px;
+}
+.my-day .day-title {
+  color: var(--ant-color-text);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.day-job label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ant-color-text-secondary);
+}
+.day-job input[type='checkbox'] {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--ant-color-link);
+}
+.day-next label {
+  color: var(--ant-color-link);
+  font-weight: 600;
+}
+.day-settings summary,
+.my-day .day-history {
+  font-size: 13px;
+  font-weight: 400;
+  padding: 9px 0;
+}
+.day-settings summary {
+  color: var(--ant-color-text-secondary);
+}
+.day-settings {
+  border-top: 1px solid var(--ant-color-border-secondary);
+}

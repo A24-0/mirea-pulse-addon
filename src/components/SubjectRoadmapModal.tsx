@@ -6,7 +6,7 @@ import { ApiError, getSubjectRoadmap } from '../api/client';
 import { RoadmapNode, SubjectRoadmapResponse } from '../types';
 import { formatMskDateTime } from '../utils/dateFormat';
 import './SubjectRoadmapModal.css';
-import { PersonalProgressCard } from './PersonalProgressCard';
+import { SectionTabs } from './SectionTabs';
 
 export interface SubjectRoadmapModalProps {
   userId?: string;
@@ -34,6 +34,8 @@ export function SubjectRoadmapModal({
   isMobile = false,
   onClose,
 }: SubjectRoadmapModalProps) {
+  const [section, setSection] = useState(0);
+  const [started, setStarted] = useState(false);
   const [data, setData] = useState<SubjectRoadmapResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +46,8 @@ export function SubjectRoadmapModal({
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
+    setSection(0);
+    setStarted(false);
     setLoading(true);
     setError(null);
     setData(null);
@@ -77,9 +81,9 @@ export function SubjectRoadmapModal({
         onClose();
       }
       if (event.key === 'Tab') {
-        const elements = dialogRef.current?.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), a[href]'
-        );
+        const elements = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input, textarea, select'
+        ) ?? []).filter(el => el.tabIndex >= 0 && !el.closest('[hidden]'));
         if (!elements?.length) return;
         const first = elements[0],
           last = elements[elements.length - 1];
@@ -118,9 +122,8 @@ export function SubjectRoadmapModal({
         <header className="compact-roadmap-header">
           <div className="compact-roadmap-heading">
             <div>
-              <span className="compact-roadmap-eyebrow">Карта предмета</span>
+              <span className="compact-roadmap-eyebrow">Карта предмета{data?.dataSource === 'demo' || data?.dataSource === 'fallback' ? ' · Демо' : ''}</span>
               <h2 id="compact-roadmap-title">{data?.subjectName || subject || 'Предмет'}</h2>
-              <span className="compact-roadmap-group">{data?.group || activeGroup}</span>
             </div>
             <button
               ref={closeRef}
@@ -132,6 +135,16 @@ export function SubjectRoadmapModal({
               <CloseOutlined />
             </button>
           </div>
+          {userId && data && (
+            <SectionTabs label="Предмет" names={['Работы', 'Подготовка']} selected={section}
+              onSelect={(index) => {
+                if (index === 1) setStarted(true);
+                setSection(index);
+              }}
+            />
+          )}
+        </header>
+        <div className="compact-roadmap-content" hidden={section !== 0}>
           {!loading && !error && data && (
             <>
               <div className="compact-roadmap-metrics">
@@ -173,18 +186,7 @@ export function SubjectRoadmapModal({
               >
                 <div style={{ width: `${data.progressPercent}%` }} />
               </div>
-              <PersonalProgressCard userId={userId} compact />
             </>
-          )}
-        </header>
-        <div className="compact-roadmap-content">
-          {data && userId && (
-            <Study
-              key={userId + ':' + data.subjectId}
-              user={userId}
-              course={data.courseId || data.nodes[0]?.courseId || Number(data.subjectId)}
-              subject={data.subjectName || subject}
-            />
           )}
           {loading && (
             <div className="compact-roadmap-state" role="status">
@@ -310,14 +312,17 @@ export function SubjectRoadmapModal({
             </ol>
           )}
         </div>
-        <footer className="compact-roadmap-footer">
-          <span>Все работы доступны сразу</span>
-          <span>
-            {data?.dataSource === 'demo' || data?.dataSource === 'fallback'
-              ? 'Демонстрационные данные'
-              : 'По данным СДО'}
-          </span>
-        </footer>
+        {started && data && userId && (
+          <div className="compact-roadmap-content" hidden={section !== 1}>
+            <Study
+              embedded
+              key={userId + ':' + data.subjectId}
+              user={userId}
+              course={data.courseId || data.nodes[0]?.courseId || Number(data.subjectId)}
+              subject={data.subjectName || subject}
+            />
+          </div>
+        )}
       </div>
     </div>,
     document.body

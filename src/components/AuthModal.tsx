@@ -45,6 +45,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [challenge, setChallenge] = useState<AuthChallengeInfo | null>(null);
 
   useEffect(() => {
+    setUsername('');
+    setPassword('');
     if (open) {
       setTab(initialTab);
       setErrorMsg(null);
@@ -89,7 +91,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         username: username.trim(),
         password,
       });
-      setPassword('');
       onSuccess(resp);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -102,6 +103,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setErrorMsg('Не удалось войти через МИРЭА. Проверьте логин и пароль');
       }
     } finally {
+      setPassword('');
+      setUsername('');
       setSubmittingId(null);
     }
   };
@@ -387,7 +390,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 type="text"
                 className="pulse-input"
                 placeholder="login@edu.mirea.ru"
-                autoComplete="username"
+                autoComplete="off" spellCheck={false} autoCapitalize="none"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={submittingId !== null}
@@ -399,7 +402,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 type="password"
                 className="pulse-input"
                 placeholder="••••••••"
-                autoComplete="current-password"
+                autoComplete="off"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={submittingId !== null}

@@ -801,11 +801,6 @@ export const LiquidCalendarOverlay: React.FC<LiquidCalendarOverlayProps> = ({
                             </div>
                           )}
 
-                          {d.alignmentReason && (
-                            <div className="liquid-cal-alignment-reason">
-                              Правило: <code>{d.alignmentReason}</code>
-                            </div>
-                          )}
                         </div>
                       </button>
                     );

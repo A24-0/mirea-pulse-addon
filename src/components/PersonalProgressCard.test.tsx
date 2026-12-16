@@ -53,3 +53,27 @@ it('allows retry and does not request personal data for guests', async () => {
   await screen.findByText('Уровень 2');
   expect(api).toHaveBeenCalledTimes(2);
 });
+
+it('opens earned badges from the profile and refreshes after study XP', async () => {
+  api.mockResolvedValue({
+    ...result,
+    totalXp: 30,
+    level: 1,
+    xpInLevel: 30,
+    rewardedAssignments: 3,
+  });
+  const user = userEvent.setup();
+  render(<PersonalProgressCard userId='A' />);
+  const button = await screen.findByRole('button', {
+    name: /Достижения: 2 из 5/,
+  });
+  await user.click(button);
+  expect(screen.getAllByLabelText('Получено')).toHaveLength(2);
+  window.dispatchEvent(
+    new CustomEvent('pulse:study-xp-updated', { detail: { totalStudyXp: 70 } }),
+  );
+  await screen.findByText('Уровень 2');
+  expect(screen.getAllByLabelText('Получено')).toHaveLength(4);
+  await user.click(button);
+  expect(screen.queryByText('Эрудит')).toBeNull();
+});

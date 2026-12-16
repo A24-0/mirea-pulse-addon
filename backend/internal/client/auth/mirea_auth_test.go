@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"pulse-backend/internal/config"
 	"pulse-backend/internal/domain"
@@ -254,5 +256,37 @@ func TestSubmit2FACodeEmailSendsLoginTrue(t *testing.T) {
 	}
 	if out.MoodleSession != "email-2fa-session" || out.GroupTitle != "ЭФБО-13-24" {
 		t.Fatalf("unexpected outcome after email 2FA: %+v", out)
+	}
+}
+
+func TestLoginPageRetriesTimeoutOnce(t *testing.T) {
+	var count atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" {
+			t.Errorf("unexpected method %s", r.Method)
+		}
+		if count.Add(1) == 1 {
+			<-r.Context().Done()
+			return
+		}
+		w.WriteHeader(503)
+	}))
+	defer srv.Close()
+	c := NewClient(config.Config{MireaSdoBase: srv.URL, RequestTimeout: 250 * time.Millisecond})
+	_, err := c.LoginWithCredentials(context.Background(), "test", "test")
+	var authErr *domain.AuthError
+	if count.Load() != 2 || !errors.As(err, &authErr) || !strings.Contains(authErr.Message, "503") {
+		t.Fatalf("requests=%d err=%v", count.Load(), err)
+	}
+}
+
+func TestNameFromProfileFields(t *testing.T) {
+	full, _, _, _ := parseMoodleProfileHTML(`<input name="firstname" value="Иван Петрович"><input name="middlename" value="Петрович"><input name="lastname" value="Иванов">`)
+	if full != "Иванов Иван Петрович" {
+		t.Fatal("duplicate middle name")
+	}
+	name, _, _, _ := parseMoodleProfileHTML(`<div class="usertext">Иванов Иван</div><input name="firstname" value="Иван"><input name="middlename" value="Петрович"><input name="lastname" value="Иванов">`)
+	if name != "Иванов Иван Петрович" {
+		t.Fatal("missing full name")
 	}
 }

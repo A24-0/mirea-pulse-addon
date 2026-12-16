@@ -1,7 +1,7 @@
 import { DisciplineItem, GroupStudent, LessonType } from '../types';
 
 export const DOT_COLOR_BY_TYPE: Record<LessonType, string> = {
-  ПР: '#13a8a8',
+  ПР: '#087979',
   ЛК: '#1668dc',
   ЛАБ: '#642ab5',
   ДОП: '#cb2b83',

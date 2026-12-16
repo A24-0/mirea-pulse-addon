@@ -1,3 +1,5 @@
+import { MyDay } from './MyDay';
+import { SectionTabs } from './SectionTabs';
 import { Board } from '../events/Community';
 import { useEventCalendar, periodRows } from '../events/calendar';
 import { EventStrip } from '../events/Strip';
@@ -12,7 +14,6 @@ import {
   HistoryOutlined,
   LeftOutlined,
   LoadingOutlined,
-  NodeIndexOutlined,
   RightOutlined,
   ScanOutlined,
   SyncOutlined,
@@ -50,6 +51,7 @@ import { LiquidNeckSelect } from './LiquidNeckSelect';
 import { attachDeadlinesToLessons, formatDeadlinePoints } from '../utils/lessonDeadlines';
 
 interface VisitingLogsViewProps {
+  deadlinesView?: boolean;
   isMobile?: boolean;
   selectedDate: string;
   onSelectDate: (dateIso: string) => void;
@@ -84,7 +86,6 @@ interface VisitingLogsViewProps {
   onOpenSdoAuth?: () => void;
   prefsError?: string | null;
   showEventStrip?: boolean;
-  showDeadlinesBlock?: boolean;
   isExpanded: boolean;
   onToggleExpand: () => void;
 }
@@ -187,6 +188,7 @@ function deadlineStatusMeta(status: AlignedDeadline['status']): {
 }
 
 export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
+  deadlinesView = false,
   isMobile = false,
   selectedDate,
   onSelectDate,
@@ -221,10 +223,20 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
   onOpenSdoAuth,
   prefsError = null,
   showEventStrip = true,
-  showDeadlinesBlock = true,
   isExpanded,
   onToggleExpand,
 }) => {
+  const tabs = (
+    <SectionTabs
+      label="Журнал студента"
+      names={['Расписание', 'Дедлайны']}
+      selected={deadlinesView ? 1 : 0}
+      onSelect={(index) => {
+        if (Boolean(index) === deadlinesView) return;
+        go(`/lessons/visiting-logs?date=${selectedDate}${index ? '&view=deadlines' : ''}`);
+      }}
+    />
+  );
   const initialParts = selectedDate.split('-').map(Number);
   const [viewYear, setViewYear] = useState(initialParts[0] || 2026);
   const [viewMonth, setViewMonth] = useState((initialParts[1] || 12) - 1);
@@ -299,6 +311,10 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
 
   const selectedLessons = scheduleByDate[selectedDate] || [];
   const selectedDayDeadlines = deadlinesByDate[selectedDate] || [];
+  const dayPlan = !scheduleLoading && !scheduleError && !deadlinesLoading && !deadlinesError &&
+    (isMobile || !desktopCalendarOpen || calendarMode === 'schedule_and_deadlines') &&
+    <MyDay date={selectedDate} today={todayIso} lessons={selectedLessons} deadlines={selectedDayDeadlines}
+      stages={events.data} go={go} detail={setSelectedDeadline} />;
   const studyWeek = getStudyWeekNumber(selectedDate);
 
   const { deadlinesByLessonId, unattachedDeadlines } = useMemo(
@@ -376,7 +392,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
   };
 
   const renderDayFeed = () => {
-    const showLessons = calendarMode === 'schedule_and_deadlines';
+    const showLessons = isMobile || !desktopCalendarOpen || calendarMode === 'schedule_and_deadlines';
     const hasDeadlines = selectedDayDeadlines.length > 0;
     const hasLessons = showLessons && selectedLessons.length > 0;
 
@@ -492,11 +508,6 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
         sdoError.toLowerCase().includes('moodlesession') ||
         sdoError.toLowerCase().includes('авториз'));
 
-    const metaParts: string[] = [activeGroup];
-    if (studentSummary) {
-      metaParts.push(`Сдано ${studentSummary.submittedCount}`);
-    }
-
     return (
       <section className="deadlines-block" aria-label="Умные дедлайны СДО">
         <div className="deadlines-block-head">
@@ -504,11 +515,10 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             <div className="deadlines-title-stack">
               <div className="deadlines-title-line">
                 <h2 className="detail-section-title" style={{ margin: 0 }}>
-                  Дедлайны
+                  Всего
                 </h2>
                 <span className="deadlines-count-chip">{allDeadlines.length}</span>
               </div>
-              <div className="deadlines-meta-line">{metaParts.join(' · ')}</div>
             </div>
 
             <div className="deadlines-mobile-actions">
@@ -585,7 +595,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                   style={{ height: 28, fontSize: 12 }}
                   onClick={onOpenSdoAuth}
                 >
-                  Обновить MoodleSession
+                  Войти в СДО
                 </button>
               )}
             </div>
@@ -617,86 +627,28 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             {allDeadlines.map((d) => {
               if ('stageId' in d) return events.card(d, true);
               const st = deadlineStatusMeta(d.status);
-              const kindLabel = d.kind === 'quiz' ? 'Тест' : 'Задание';
               const effStr = d.effectiveDueAt ? formatMskDateTime(d.effectiveDueAt) : 'Без даты';
-              const sdoStr = d.sdoDueAt ? formatMskDateTime(d.sdoDueAt) : null;
-              const pointsLabel = formatDeadlinePoints(d.points, d.maxPoints);
-
               return (
-                <div
-                  key={d.id}
-                  role="button"
-                  tabIndex={0}
-                  className={`deadline-card ${st.cls}`}
-                  onClick={() => setSelectedDeadline(d)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelectedDeadline(d);
-                    }
-                  }}
-                >
-                  <div className="lesson-card-top">
-                    <div className="lesson-badges">
-                      <span className={`deadline-kind-pill ${d.kind === 'quiz' ? 'is-quiz' : 'is-assign'}`}>
-                        {kindLabel}
-                      </span>
-                      <span className={`deadline-status-pill ${st.cls}`}>
-                        {st.icon}
-                        <span>{st.label}</span>
-                      </span>
-                      {pointsLabel && (
-                        <span className="deadline-points-pill">{pointsLabel}</span>
-                      )}
-                    </div>
-                    <span className="deadline-date-badge">{effStr}</span>
-                  </div>
-
-                  <div className="deadline-card-title">{d.title}</div>
-                  <div className="deadline-card-subject">{d.subjectName}</div>
-
-                  {d.matchedLesson && (
-                    <div className="deadline-card-lesson">
-                      Пара №{d.matchedLesson.pairNumber} ({d.matchedLesson.timeStart}) ·{' '}
-                      {d.matchedLesson.room}
-                    </div>
-                  )}
-
-                  <div className="deadline-card-footer">
-                    <div className="deadline-card-meta">
-                      {d.divergenceHint && (
-                        <div className="deadline-card-hint">{d.divergenceHint}</div>
-                      )}
-
-                      {sdoStr && !d.divergenceHint && (
-                        <div className="deadline-card-sdo">В СДО: {sdoStr}</div>
-                      )}
-
-                      {d.isStaleSdoDue && (
-                        <div style={{ marginTop: 6 }}>
-                          <span className="deadline-stale-pill">
-                            <WarningOutlined /> Дата в СДО устарела
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {onOpenRoadmap && d.subjectName && (
-                      <button
-                        type="button"
-                        className="lesson-roadmap-btn deadline-roadmap-btn"
-                        data-testid="deadline-roadmap-btn"
-                        title={`Путь сдач: ${d.subjectName}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenRoadmap(d.subjectName);
-                        }}
-                      >
-                        <NodeIndexOutlined />
-                        <span>Путь сдач</span>
-                      </button>
+                <div key={d.id} className={`deadline-card journal-task ${st.cls}`}>
+                  <button type="button" className="journal-task-details" onClick={() => setSelectedDeadline(d)}>
+                    <span className="journal-task-meta">
+                      <span className={`deadline-status-pill ${st.cls}`}>{st.icon}{st.label}</span>
+                      <span className="deadline-date-badge">{effStr}</span>
+                    </span>
+                    <span className="deadline-card-title">{d.title}</span>
+                    {d.isStaleSdoDue ? (
+                      <span className="journal-task-note">Дата в СДО устарела</span>
+                    ) : d.divergenceHint && (
+                      <span className="journal-task-note">Срок отличается от СДО</span>
                     )}
-                  </div>
+                  </button>
+                  {onOpenRoadmap && d.subjectName ? (
+                    <button type="button" className="journal-task-subject"
+                      aria-label={`Путь сдач: ${d.subjectName}`}
+                      data-testid="deadline-roadmap-btn" onClick={() => onOpenRoadmap(d.subjectName)}>
+                      {d.subjectName} <RightOutlined aria-hidden="true" />
+                    </button>
+                  ) : <span className="deadline-card-subject">{d.subjectName}</span>}
                 </div>
               );
             })}
@@ -707,20 +659,20 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
   };
 
   const renderCellDots = (dateIso: string) => {
-    const lessons = calendarMode === 'schedule_and_deadlines' ? scheduleByDate[dateIso] || [] : [];
+    const lessons = (isMobile || calendarMode === 'schedule_and_deadlines') ? scheduleByDate[dateIso] || [] : [];
     const dayDeadlines = deadlinesByDate[dateIso] || [];
 
     return (
       <span className="calendar-dots">
         {events.marker(dateIso)}
-        {lessons.slice(0, 5).map((l) => (
+        {lessons.filter((lesson, i) => lessons.findIndex(l => l.type === lesson.type) === i).slice(0, 3).map((l) => (
           <span
             key={l.id}
             className="calendar-dot"
             style={{ backgroundColor: DOT_COLOR_BY_TYPE[l.type] }}
           />
         ))}
-        {dayDeadlines.slice(0, 3).map((d) => (
+        {dayDeadlines.filter((item, i) => dayDeadlines.findIndex(d => d.status === item.status) === i).slice(0, 3).map((d) => (
           <span
             key={d.id}
             className="calendar-dot is-deadline"
@@ -745,7 +697,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                 <h1 className="m-page-title">Журнал студента</h1>
                 <span className="lesson-pair-pill">{activeGroup}</span>
               </div>
-              <div className="m-page-header-actions">
+              {!deadlinesView && <div className="m-page-header-actions">
                 {selectedDate !== todayIso && (
                   <button
                     type="button"
@@ -770,9 +722,10 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                 >
                   <CalendarOutlined />
                 </button>
-              </div>
+              </div>}
             </div>
-
+            {tabs}
+            {!deadlinesView && <>
             <div className="m-week-topbar">
               <button
                 type="button"
@@ -868,16 +821,16 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                 })}
               </div>
             </div>
+            </>}
           </div>
 
-          {showEventStrip && <EventStrip go={go} />}
           <div
             className="m-lessons-feed"
             onTouchStart={(e) => {
               touchStartX.current = e.touches[0]?.clientX ?? null;
             }}
             onTouchEnd={(e) => {
-              if (touchStartX.current === null) return;
+              if (deadlinesView || touchStartX.current === null) return;
               const dx =
                 (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
               touchStartX.current = null;
@@ -886,9 +839,13 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
               }
             }}
           >
-            <div className="schedule-list">{events.deadlines(selectedDate)}{renderDayFeed()}</div>
-            {showDeadlinesBlock && renderDeadlinesBlock()}
-            <Board weekly />
+            {deadlinesView ? renderDeadlinesBlock() : (
+              <>
+                <div className="schedule-list">{dayPlan}{events.deadlines(selectedDate)}{renderDayFeed()}</div>
+                <Board weekly />
+                {showEventStrip && <EventStrip go={go} />}
+              </>
+            )}
           </div>
         </div>
 
@@ -973,12 +930,12 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <h1 className="pulse-page-title">Журнал студента</h1>
             <span className="lesson-pair-pill">{activeGroup}</span>
-            {scheduleSource && (
+            {!deadlinesView && scheduleSource && (
               <span className="schedule-source-badge" title="Источник данных расписания">
                 {scheduleSource === 'live'
-                  ? 'МИРЭА live'
+                  ? 'Из расписания МИРЭА'
                   : scheduleSource === 'cache'
-                    ? 'МИРЭА кэш'
+                    ? 'Сохранённое расписание'
                     : scheduleSource}
               </span>
             )}
@@ -998,7 +955,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             >
               <ExpandAltOutlined />
             </button>
-            <button
+            {!deadlinesView && <button
               type="button"
               className="pulse-btn"
               aria-expanded={desktopCalendarOpen}
@@ -1008,11 +965,12 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
             >
               <CalendarOutlined />
               {desktopCalendarOpen ? 'Скрыть календарь' : 'Календарь'}
-            </button>
+            </button>}
           </div>
         </div>
 
-        {showEventStrip && <EventStrip go={go} />}
+        {tabs}
+        {deadlinesView ? renderDeadlinesBlock() : <>
         <div className={desktopCalendarOpen ? "visiting-grid" : "visiting-grid calendar-closed"}>
           {/* Left column: Calendar */}
           <div id="desktop-calendar" className="calendar-panel" hidden={!desktopCalendarOpen}>
@@ -1178,14 +1136,14 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
                 </button>
               </div>
             </div>
-            {events.deadlines(selectedDate)}
+            {dayPlan}{events.deadlines(selectedDate)}
             {renderDayFeed()}
           </div>
         </div>
 
-        {/* Smart Deadlines Block with Today / 7d / 30d + SDO Sync */}
-        {showDeadlinesBlock && renderDeadlinesBlock()}
         <Board weekly />
+        {showEventStrip && <EventStrip go={go} />}
+        </>}
       </div>
 
       <DeadlineDetailModal

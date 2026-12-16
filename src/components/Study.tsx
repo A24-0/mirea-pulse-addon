@@ -313,15 +313,17 @@ function StudyMarkdown({ content }: { content: string }) {
 }
 
 export function Study({
+  embedded = false,
   course,
   user,
   subject,
 }: {
+  embedded?: boolean;
   course: number;
   user: string;
   subject?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(embedded);
   const [overview, setOverview] = useState<StudyCourseOverview | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -448,11 +450,11 @@ export function Study({
     setError('');
   };
 
-  const startPractice = async (mode: 'diagnostic' | 'weak_drill') => {
+  const startPractice = async (mode: 'diagnostic' | 'weak_drill', limit = 8) => {
     setChapterLoading(true);
     setError('');
     try {
-      const res = await getStudyPractice(course, mode, 8);
+      const res = await getStudyPractice(course, mode, limit);
       if (!res.questions.length) {
         setError(
           mode === 'weak_drill'
@@ -463,9 +465,9 @@ export function Study({
       }
       startQuizSession({
         mode,
-        title: mode === 'weak_drill' ? 'Повторение ошибок (SM-2)' : 'Диагностика по курсу',
+        title: mode === 'weak_drill' ? 'Повторение ошибок' : 'Диагностика по курсу',
         chapterId: null,
-        questions: res.questions,
+        questions: res.questions.slice(0, limit),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось загрузить тренировку.');
@@ -535,11 +537,12 @@ export function Study({
   const allAnswered = quiz ? quiz.questions.every((q) => Boolean(selectedAnswers[q.id])) : false;
 
   const nextUnfinishedChapterId =
+    overview?.chapters.find((c) => c.questionsCount > 0 && c.status !== 'passed' && c.status !== 'mastered')?.id ??
     overview?.chapters.find((c) => c.status !== 'passed' && c.status !== 'mastered')?.id ?? null;
 
   return (
-    <div className="px-box px-study-box">
-      <button
+    <div className={embedded ? "px-box px-study-box study-embedded" : "px-box px-study-box"}>
+      {!embedded && <button
         type="button"
         className="px-head"
         aria-expanded={open}
@@ -555,21 +558,22 @@ export function Study({
           </small>
         )}
         <DownOutlined aria-hidden="true" rotate={open ? 180 : 0} />
-      </button>
+      </button>}
 
       {open && (
         <div className="px-body">
-          {overview && (
+          {overview && !chapter && !quiz && (
+            <details className="study-info" open={!embedded || !overview.chapters.length || !!overview.warning}>
+              <summary>Материалы курса · {overview.sourceCount}</summary>
             <div className="px-study-meta-bar">
               <div className="px-study-meta-chips">
                 <span className="px-study-chip">
                   {overview.demo
                     ? 'Демо-курс'
                     : overview.cachedForGroup
-                      ? `Кэш группы ${overview.groupTitle}`
+                      ? `Материалы группы ${overview.groupTitle}`
                       : `Собрано из СДО · ${overview.groupTitle}`}
                 </span>
-                <span className="px-study-chip">Источников: {overview.sourceCount}</span>
                 <span className="px-study-chip is-xp">
                   <ThunderboltOutlined aria-hidden="true" /> {overview.stats.studyXp} XP
                 </span>
@@ -585,9 +589,9 @@ export function Study({
                 <span>Обновить</span>
               </button>
             </div>
+            {overview.warning && <div className="px-study-note">{overview.warning}</div>}
+            </details>
           )}
-
-          {overview?.warning && <div className="px-study-note">{overview.warning}</div>}
 
           {error && (
             <div className="px-study-error">
@@ -630,7 +634,7 @@ export function Study({
                       </strong>
                       <small>
                         {quizResult.scorePct >= 70
-                          ? 'Порог 70% пройден.'
+                          ? 'Тест пройден'
                           : 'Чтобы зачесть главу, наберите от 70%.'}
                       </small>
                     </div>
@@ -936,7 +940,7 @@ export function Study({
                   {chapterTab === 'sources' && (
                     <div className="px-study-sources">
                       {!chapter.citations.length ? (
-                        <small>Ссылки на исходники СДО не указаны.</small>
+                        <small>Для этого материала нет ссылки на СДО.</small>
                       ) : (
                         chapter.citations.map((c, idx) => {
                           const href = safeUrl(c.sourceUrl);
@@ -1016,25 +1020,19 @@ export function Study({
 
                   {tab === 'chapters' && (
                     <div className="px-study-chapters-pane">
-                      <div className="px-row">
-                        {overview.stats.dueReviews > 0 && (
-                          <button
-                            type="button"
-                            className="px-main"
-                            onClick={() => void startPractice('weak_drill')}
-                          >
-                            Повторить ошибки ({overview.stats.dueReviews})
+                      {(overview.stats.dueReviews>0 || overview.chapters.some(c=>c.questionsCount>0)) && (
+                        <div className="study-practice">
+                          <button type="button" className="px-main" disabled={chapterLoading}
+                            onClick={()=>void (overview.stats.dueReviews>0?startPractice('weak_drill'):startPractice('diagnostic',3))}>
+                            {overview.stats.dueReviews>0?'Повторить ошибки ('+overview.stats.dueReviews+')':'Быстрая проверка'}
                           </button>
-                        )}
-                        {overview.chapters.some((c) => c.questionsCount > 0) && (
-                          <button
-                            type="button"
-                            onClick={() => void startPractice('diagnostic')}
-                          >
-                            Диагностика курса
-                          </button>
-                        )}
-                      </div>
+                          {overview.chapters.some(c=>c.questionsCount>0)&&<details>
+                            <summary>Другие тесты</summary>
+                            {overview.stats.dueReviews>0&&<button type="button" disabled={chapterLoading} onClick={()=>void startPractice('diagnostic',3)}>Быстрая проверка</button>}
+                            <button type="button" disabled={chapterLoading} onClick={()=>void startPractice('diagnostic')}>Диагностика курса</button>
+                          </details>}
+                        </div>
+                      )}
 
                       {overview.weakConceptsList.length > 0 && (
                         <details className="px-study-details">
@@ -1054,15 +1052,15 @@ export function Study({
 
                       {!overview.chapters.length ? (
                         <div className="px-study-note">
-                          В СДО пока не найдено текстовых материалов по этому предмету.
+                          Для этого предмета пока нет доступных глав.
                         </div>
                       ) : (
                         <div className="px-study-chapter-list">
                           {overview.chapters.map((ch) => {
-                            const isNext = ch.id === nextUnfinishedChapterId;
+                            const isNext = ch.id === (nextUnfinishedChapterId ?? overview.chapters[0]?.id);
                             return (
-                              <div key={ch.id} className="px-study-chapter-card">
-                                <div className="px-study-chapter-top">
+                              <details key={ch.id} open={isNext} className="px-study-chapter-card"><summary>
+                                <span className="px-study-chapter-top">
                                   <span className="px-study-chip">Глава {ch.position}</span>
                                   <span
                                     className={`px-study-status-pill is-${ch.status}`}
@@ -1070,13 +1068,13 @@ export function Study({
                                     {CHAPTER_STATUS_LABELS[ch.status] ?? ch.status}
                                     {ch.bestScorePct > 0 ? ` · ${ch.bestScorePct}%` : ''}
                                   </span>
-                                </div>
-                                <strong className="px-study-chapter-title">{ch.title}</strong>
+                                </span>
+                                <strong className="px-study-chapter-title">{ch.title}</strong></summary>
                                 <small>
                                   ~{ch.estMinutes} мин · Вопросов: {ch.questionsCount} · Карточек:{' '}
                                   {ch.flashcardsCount}
                                 </small>
-                                {ch.overview && (
+                                {ch.overview && !ch.overview.startsWith('Источников:') && (
                                   <p className="px-study-chapter-overview">{ch.overview}</p>
                                 )}
                                 <div className="px-row">
@@ -1089,18 +1087,13 @@ export function Study({
                                   {ch.questionsCount > 0 && (
                                     <button
                                       type="button"
-                                      className={
-                                        isNext && overview.stats.dueReviews === 0
-                                          ? 'px-main'
-                                          : undefined
-                                      }
                                       onClick={() => void openChapter(ch.id, true)}
                                     >
                                       Тест главы
                                     </button>
                                   )}
                                 </div>
-                              </div>
+                              </details>
                             );
                           })}
                         </div>
@@ -1163,7 +1156,7 @@ export function Study({
                                     )}
                                     {src.section && <small>{src.section}</small>}
                                     {src.parseStatus === 'empty_scan' && (
-                                      <small>Скан без текстового слоя</small>
+                                      <small>Открыть в СДО</small>
                                     )}
                                   </div>
                                 </div>
@@ -1204,7 +1197,7 @@ export function Study({
                           <div className="px-study-answer-meta">
                             <span className="px-study-chip">
                               {askAnswer.retrievalMode === 'bge-m3'
-                                ? 'Семантический поиск bge-m3'
+                                ? 'Поиск по смыслу'
                                 : 'Поиск по текстам СДО'}
                             </span>
                             {!askAnswer.grounded && (

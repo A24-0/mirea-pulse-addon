@@ -1,7 +1,8 @@
 import re
+from urllib.parse import quote
 from typing import Literal
 
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Form, Response, UploadFile
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
@@ -18,7 +19,8 @@ def member(x_api_key: str = Header(""), authorization: str = Header(""),
         user = dict(id=user)
     group = (user.get("groupTitle") or "").strip().upper()
     stream = re.sub(r"-\d+-(\d{2,4})$", r"-\1", group)
-    demo = user.get("authSource") == "demo" or not group
+    demo = user.get("authSource") == "demo"
+    space = "demo:" if demo else "live:" if group else "local:"
     parts = (user.get("displayName") or "").split() or ["Студент"]
     label = parts[0] + "".join(" " + word[0] + "." for word in parts[1:3])
     db.execute(text("""
@@ -26,7 +28,7 @@ def member(x_api_key: str = Header(""), authorization: str = Header(""),
         ON CONFLICT(student) DO UPDATE SET label=excluded.label,cohort=excluded.cohort
         WHERE (community_profiles.label,community_profiles.cohort) IS DISTINCT FROM
               (excluded.label,excluded.cohort)
-    """), dict(id=user["id"], label=label, cohort=("demo:" if demo else "live:") + (stream or user["id"])))
+    """), dict(id=user["id"], label=label, cohort=space + (stream or user["id"])))
     return user["id"]
 
 
@@ -34,13 +36,24 @@ def member(x_api_key: str = Header(""), authorization: str = Header(""),
 def rating(user=Depends(member), db=Depends(connection)):
     cohort = db.scalar(text("SELECT cohort FROM community_profiles WHERE student=:u"), {"u": user})
     rows = db.execute(text("""
-        SELECT label AS name, p.student=:u AS me, sum(coalesce(c.points,0)) AS score,
-               count(*) AS results, rank() OVER(ORDER BY sum(coalesce(c.points,0)) DESC) AS place
-        FROM community_profiles p JOIN certificates c USING(student)
-        WHERE p.cohort=:cohort AND c.status='approved'
-        GROUP BY p.student,p.label ORDER BY place,label
-    """), dict(u=user, cohort=cohort)).mappings().all()
-    return dict(title=cohort.split(":", 1)[1], rows=rows)
+        WITH confirmed AS (
+            SELECT p.student, p.label, coalesce(c.points,0) AS points
+            FROM community_profiles p JOIN certificates c USING(student)
+            WHERE p.cohort=:cohort AND c.status='approved'
+            UNION ALL
+            SELECT id, name, value FROM (VALUES
+                ('sample-1','Соколова А. В.',10), ('sample-1','Соколова А. В.',5),
+                ('sample-1','Соколова А. В.',5), ('sample-2','Ким М. О.',10),
+                ('sample-2','Ким М. О.',5), ('sample-3','Орлов И. С.',10),
+                ('sample-4','Лебедева В. А.',5), ('sample-4','Лебедева В. А.',5),
+                ('sample-5','Волков Д. П.',5)
+            ) AS examples(id,name,value) WHERE :demo
+        )
+        SELECT label AS name, student=:u AS me, sum(points) AS score,
+               count(*) AS results, rank() OVER(ORDER BY sum(points) DESC) AS place
+        FROM confirmed GROUP BY student,label ORDER BY place,label
+    """), dict(u=user, cohort=cohort, demo=cohort.startswith("demo:"))).mappings().all()
+    return dict(title=cohort.split(":", 1)[1], rows=rows, demo=cohort.startswith("demo:"))
 
 
 class Action(BaseModel):
@@ -85,15 +98,16 @@ def room(event: str, user=Depends(member), db=Depends(connection)):
         teams=rows("""SELECT t.id,title,description,count(*) AS size FROM teams t
             JOIN team_members m ON m.team=t.id JOIN community_profiles p ON p.student=m.student
             WHERE t.event_id=:e AND split_part(p.cohort,':',1)=:space GROUP BY t.id ORDER BY t.id"""),
-        members=rows("""SELECT m.student AS id,label AS name FROM team_members m
+        members=rows("""SELECT m.student AS id,label AS name,m.student=:u AS me FROM team_members m
             JOIN community_profiles p USING(student) WHERE team=:team ORDER BY label"""),
         messages=rows("""SELECT * FROM (
-            SELECT id,team,label AS name,author=:u AS me,body,sent,
+            SELECT id,team,label AS name,author=:u AS me,body,sent,filename,octet_length(content) AS bytes,
                    row_number() OVER(PARTITION BY team ORDER BY id DESC) AS pos
             FROM team_messages JOIN community_profiles ON author=student
+            LEFT JOIN chat_attachments ON message=id
             WHERE event_id=:e AND split_part(cohort,':',1)=:space AND (team IS NULL OR team=:team)
             ) recent WHERE pos<=80 ORDER BY id"""),
-        tasks=rows("""SELECT t.id,t.title,t.done,t.due,m.student AS assignee,s.id AS "stageId",s.title AS stage,s.due_at AS deadline,
+        tasks=rows("""SELECT t.id,t.title,t.done,t.due,m.student AS assignee,s.id AS "stageId",CASE WHEN t.stage='' THEN 'Всё мероприятие' ELSE s.title END AS stage,s.due_at AS deadline,
             CASE WHEN m.student IS NULL THEN 'Нужен ответственный' ELSE p.label END AS name
             FROM team_tasks t LEFT JOIN stages s ON s.id=t.stage AND s.event_id=:e
             LEFT JOIN team_members m ON m.team=t.team AND m.student=t.assignee
@@ -139,13 +153,17 @@ def change(event: str, data: Action, user=Depends(member), db=Depends(connection
     elif act == "task":
         if not data.title or not data.due:
             raise HTTPException(422, "Укажите задачу и срок")
-        valid = execute("""SELECT 1 FROM stages s
-            JOIN team_members m ON m.event_id=s.event_id
-            JOIN events e ON e.id=s.event_id
-            WHERE s.event_id=:e AND s.id=:stage AND m.team=:team AND m.student=:assignee
-            AND :due<=e.ends_at AND (s.due_at IS NULL OR :due<=s.due_at) AND :due>now()""")
-        if not valid.first():
-            raise HTTPException(422, "Выберите участника команды и будущий срок до окончания этапа")
+        if not execute("SELECT 1 FROM team_members WHERE team=:team AND student=:assignee").first():
+            raise HTTPException(422, "Выберите ответственного из команды")
+        limits = execute("""SELECT now() AS current_time_msk, least(e.ends_at,s.due_at) AS cutoff
+            FROM events e LEFT JOIN stages s ON s.event_id=e.id AND s.id=:stage
+            WHERE e.id=:e AND (:stage='' OR s.id IS NOT NULL)""").first()
+        if not limits:
+            raise HTTPException(422, "Этап больше недоступен")
+        if data.due <= limits.current_time_msk:
+            raise HTTPException(422, "Срок уже прошёл. Выберите будущее время по Москве")
+        if data.due > limits.cutoff:
+            raise HTTPException(422, "Задача должна завершиться до окончания этапа или мероприятия")
         if data.target is None:
             execute("""INSERT INTO team_tasks(team,stage,title,assignee,due)
                 VALUES (:team,:stage,:title,:assignee,:due)""")
@@ -157,3 +175,49 @@ def change(event: str, data: Action, user=Depends(member), db=Depends(connection
         if not execute(sql + " WHERE id=:target AND team=:team").rowcount:
             raise HTTPException(404, "Задача не найдена")
     return {"ok": True}
+
+@router.post("/{event}/room/files", status_code=201)
+def attach(event: str, file: UploadFile, private: bool = Form(...), body: str = Form("", max_length=1000),
+           user=Depends(member), db=Depends(connection)):
+    p = context(db, event, user, True)
+    if private and not p["team"]:
+        raise HTTPException(403, "Вступите в команду")
+    name = re.sub(r"[\\/\x00-\x1f]", "_", file.filename or "").strip()[:180]
+    if not name or name.rsplit(".", 1)[-1].lower() not in {
+        "pdf", "docx", "xlsx", "pptx", "csv", "txt", "md", "zip", "png", "jpg", "jpeg", "webp"
+    }:
+        raise HTTPException(422, "Выберите документ, изображение или ZIP")
+    content = file.file.read(10485761)
+    if not content or len(content) > 10485760:
+        raise HTTPException(422, "Файл должен быть непустым и не больше 10 МБ")
+    key = db.scalar(text("""INSERT INTO team_messages(event_id,team,author,body)
+        VALUES (:e,:team,:u,:body) RETURNING id"""),
+        {**p, "team": p["team"] if private else None, "body": body.strip()})
+    db.execute(text("INSERT INTO chat_attachments VALUES (:id,:name,:content)"),
+               dict(id=key, name=name, content=content))
+    return {"id": key}
+
+
+@router.get("/{event}/room/files/{key}")
+def download(event: str, key: int, user=Depends(member), db=Depends(connection)):
+    p = context(db, event, user)
+    row = db.execute(text("""SELECT filename,content FROM team_messages m
+        JOIN chat_attachments a ON a.message=m.id JOIN community_profiles p ON p.student=m.author
+        WHERE m.event_id=:e AND m.id=:key AND (m.team IS NULL OR m.team=:team)
+        AND split_part(p.cohort,':',1)=:space"""), {**p, "key": key}).first()
+    if not row:
+        raise HTTPException(404, "Файл не найден")
+    return Response(bytes(row.content), media_type="application/octet-stream", headers={
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(row.filename, safe=""),
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    })
+
+
+@router.get("/my-tasks")
+def my_tasks(user=Depends(member), db=Depends(connection)):
+    return db.execute(text("""
+        SELECT t.id, t.title, t.due, m.event_id AS "eventId"
+        FROM team_members m JOIN team_tasks t ON t.team=m.team AND t.assignee=m.student
+        JOIN participation p ON p.student=m.student AND p.event_id=m.event_id
+        WHERE m.student=:student AND NOT t.done ORDER BY t.due,t.id
+    """), {"student": user}).mappings().all()

@@ -13,13 +13,18 @@ body.dark {
 
   --ant-color-text: rgba(255, 255, 255, 0.85);
   --ant-color-text-secondary: rgba(255, 255, 255, 0.65);
-  --ant-color-text-tertiary: rgba(255, 255, 255, 0.45);
+  --ant-color-text-tertiary: rgba(255, 255, 255, 0.55);
   --ant-color-text-quaternary: rgba(255, 255, 255, 0.25);
 
   --ant-color-primary: #1668dc;
-  --ant-color-primary-hover: #3c89e8;
-  --ant-color-link: #1677ff;
-  --ant-cyan-6: #13a8a8;
+  --ant-color-primary-hover: #165fc3;
+  --ant-color-link: #80baff;
+  --pulse-success-fill: #287530;
+  --pulse-success-text: #91dc72;
+  --pulse-danger-text: #ff8989;
+  --pulse-warning-text: #ffc069;
+  --pulse-switch-on: #1668dc;
+  --ant-cyan-6: #087979;
   --ant-color-success: #49aa19;
   --ant-color-error: #dc4446;
   --ant-purple-6: #642ab5;
@@ -327,7 +332,7 @@ button {
 
 .pulse-btn:hover {
   border-color: var(--ant-color-primary-hover);
-  color: var(--ant-color-primary-hover);
+  color: var(--ant-color-link);
 }
 
 .pulse-btn-icon {
@@ -601,7 +606,7 @@ body.light .desktop-day-current:hover {
 
 .desktop-day-seg-btn:hover:not(:disabled) {
   background-color: rgba(255, 255, 255, 0.07);
-  color: var(--ant-color-primary-hover);
+  color: var(--ant-color-link);
 }
 
 .desktop-day-seg-btn:focus-visible {
@@ -616,7 +621,7 @@ body.light .desktop-day-current:hover {
 
 body.light .desktop-day-seg-btn:hover:not(:disabled) {
   background-color: rgba(0, 0, 0, 0.04);
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .lesson-card {
@@ -709,7 +714,7 @@ body.light .desktop-day-seg-btn:hover:not(:disabled) {
 
 .attendance-circle.is-absent {
   font-size: 13px;
-  color: #dc4446;
+  color: var(--pulse-danger-text);
   border-color: #5b2526;
   background-color: #2c1618;
 }
@@ -722,7 +727,7 @@ body.light .desktop-day-seg-btn:hover:not(:disabled) {
 }
 
 body.light .attendance-circle.is-present {
-  color: #389e0d;
+  color: var(--pulse-success-text);
   border-color: #b7eb8f;
   background-color: #f6ffed;
 }
@@ -839,7 +844,7 @@ body.light .attendance-circle.is-absent {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #ff4d4f;
+  background: #c63240;
   color: #fff;
   font-size: 12px;
   font-weight: 600;
@@ -1486,7 +1491,7 @@ body.light .discipline-card {
   align-items: center;
   text-align: center;
   padding: 24px;
-  color: var(--ant-color-text);
+  color: #fff;
   font-size: 14px;
 }
 
@@ -1559,12 +1564,16 @@ body.light {
 
   --ant-color-text: rgba(0, 0, 0, 0.88);
   --ant-color-text-secondary: rgba(0, 0, 0, 0.65);
-  --ant-color-text-tertiary: rgba(0, 0, 0, 0.45);
+  --ant-color-text-tertiary: rgba(0, 0, 0, 0.60);
   --ant-color-text-quaternary: rgba(0, 0, 0, 0.25);
 
-  --ant-color-primary: #1677ff;
-  --ant-color-primary-hover: #4096ff;
-  --ant-color-link: #1677ff;
+  --ant-color-primary: #1166d8;
+  --ant-color-primary-hover: #1056b5;
+  --ant-color-link: #0d54b3;
+  --pulse-success-text: #236521;
+  --pulse-danger-text: #b42330;
+  --pulse-warning-text: #884700;
+  --pulse-switch-on: #1677ff;
   --ant-color-success: #52c41a;
   --ant-color-error: #ff4d4f;
 
@@ -1601,7 +1610,7 @@ body.light .pulse-nav-btn {
 }
 
 body.light .pulse-nav-btn:hover {
-  color: var(--ant-color-primary);
+  color: var(--ant-color-link);
 }
 
 body.light .pulse-nav-btn.is-active {
@@ -1860,7 +1869,7 @@ body.light .profile-hero-card {
 }
 
 .profile-row-icon {
-  color: var(--ant-color-primary);
+  color: var(--ant-color-link);
   font-size: 16px;
   display: inline-flex;
   align-items: center;
@@ -1899,7 +1908,7 @@ body.light .profile-hero-card {
 
 body.light .profile-onboarding-banner {
   background-color: #e6f4ff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .profile-dropdown-host {
@@ -1954,7 +1963,7 @@ body.light .profile-onboarding-banner {
 
 body.light .profile-pop-item.is-active {
   background-color: #e6f4ff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .profile-excuse-card {
@@ -2101,7 +2110,7 @@ body.light .period-days-input.is-invalid {
 
 body.light .period-days-preview-pill {
   background-color: #e6f4ff;
-  color: #1677ff;
+  color: var(--ant-color-link);
   border-color: #91caff;
 }
 
@@ -2186,7 +2195,7 @@ body.light .period-days-error {
   border-radius: 12px;
   background-color: var(--ant-color-bg-container);
   border: 1px solid var(--ant-color-border-secondary);
-  color: #dc4446;
+  color: var(--pulse-danger-text);
   font-size: 14px;
   font-weight: 500;
   display: inline-flex;
@@ -2351,7 +2360,7 @@ body.light .student-photo-placeholder {
 
 .acs-dir-badge.is-out {
   background-color: rgba(220, 68, 70, 0.16);
-  color: #dc4446;
+  color: var(--pulse-danger-text);
 }
 
 .digital-pass-hero {
@@ -2415,13 +2424,13 @@ body.light .nfc-status-dot {
   gap: 10px;
   padding: 10px 18px;
   border-radius: 10px;
-  background-color: #0077ff;
+  background-color: var(--ant-color-primary);
   color: #ffffff;
-  transition: opacity 0.18s ease;
+  transition: background-color 0.18s ease;
 }
 
 .rustore-badge:hover {
-  opacity: 0.9;
+  background-color: var(--ant-color-primary-hover);
 }
 
 /* ==========================================================================
@@ -3288,7 +3297,7 @@ body.light .pmap-canvas {
 }
 
 .pmap-loading-state.is-error {
-  color: var(--ant-color-error);
+  color: var(--pulse-danger-text);
 }
 
 .pmap-corridor {
@@ -3566,7 +3575,7 @@ body.light .pmap-float-badge.is-primary {
 }
 
 body.light .pmap-step-transition-hint {
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .pmap-mobile-steps-toggle {
@@ -3644,7 +3653,7 @@ body.light .pmap-step-transition-hint {
   }
 
   .pulse-mobile-nav-btn.is-active {
-    color: var(--ant-color-primary);
+    color: var(--ant-color-link);
   }
 }
 
@@ -3853,7 +3862,7 @@ body.light .m-tabbar {
 }
 
 .m-tab-item.is-active {
-  color: var(--ant-color-primary);
+  color: var(--ant-color-link);
 }
 
 .m-tab-fab-slot {
@@ -4015,7 +4024,7 @@ body.light .m-today-btn {
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 1),
     0 4px 12px -6px rgba(15, 23, 42, 0.16);
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .m-visiting-wrap {
@@ -4216,7 +4225,7 @@ body.light .m-week-header-card {
 
 body.light .m-navy-chip {
   background-color: #e6f4ff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .m-sdo-btn {
@@ -4238,7 +4247,7 @@ body.light .m-navy-chip {
 body.light .m-sdo-btn {
   background-color: #e6f4ff;
   border-color: #91caff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .m-standalone-queue-btn {
@@ -4406,7 +4415,7 @@ body.colored-attendance-tags .m-mark-pill.is-present {
 }
 
 body.colored-attendance-tags .m-mark-pill.is-absent {
-  color: #dc4446;
+  color: var(--pulse-danger-text);
 }
 
 /* Mobile 2-Column Services & Reservations Grid */
@@ -4450,12 +4459,12 @@ body.colored-attendance-tags .m-mark-pill.is-absent {
   flex-shrink: 0;
 }
 
-body.light .m-ant-switch {
+body.light .m-ant-switch:not(.is-checked) {
   background-color: #bfbfbf;
 }
 
 .m-ant-switch.is-checked {
-  background-color: var(--ant-color-primary);
+  background-color: var(--pulse-switch-on);
 }
 
 .m-ant-switch-handle {
@@ -4581,7 +4590,7 @@ body.light .m-brs-segmented-track {
 }
 
 .m-counter-badge.is-red {
-  background-color: #dc4446;
+  background-color: #c63240;
 }
 
 .m-timeline-group-pill {
@@ -4600,7 +4609,7 @@ body.light .m-brs-segmented-track {
 body.light .m-timeline-group-pill {
   background-color: #e6f4ff;
   border-color: #91caff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .m-timeline-wrap {
@@ -5287,7 +5296,7 @@ body.light .deadline-day-card {
 }
 
 body.light .deadline-inline-hint {
-  color: #d46b08;
+  color: var(--pulse-warning-text);
 }
 
 /* Deadlines Block */
@@ -5561,7 +5570,7 @@ body.light .deadline-card-lesson {
 body.light .deadline-card-hint {
   background-color: #fffbe6;
   border-color: #ffe58f;
-  color: #ad6800;
+  color: var(--pulse-warning-text);
 }
 
 .deadline-card-sdo {
@@ -5612,7 +5621,7 @@ body.light .deadline-date-badge {
 body.light .deadline-kind-pill.is-assign {
   background-color: #fff7e6;
   border-color: #ffd591;
-  color: #d46b08;
+  color: var(--pulse-warning-text);
 }
 
 body.light .deadline-kind-pill.is-quiz {
@@ -5647,7 +5656,7 @@ body.light .deadline-kind-pill.is-quiz {
 .deadline-status-pill.is-overdue {
   background-color: #2c1618;
   border: 1px solid #5b2526;
-  color: #dc4446;
+  color: var(--pulse-danger-text);
 }
 
 body.light .deadline-status-pill.is-upcoming {
@@ -5659,7 +5668,7 @@ body.light .deadline-status-pill.is-upcoming {
 body.light .deadline-status-pill.is-submitted {
   background-color: #f6ffed;
   border-color: #b7eb8f;
-  color: #389e0d;
+  color: var(--pulse-success-text);
 }
 
 body.light .deadline-status-pill.is-overdue {
@@ -5712,7 +5721,7 @@ body.light .deadline-points-pill {
 body.light .student-submitted-pill {
   background-color: #f6ffed;
   border-color: #b7eb8f;
-  color: #389e0d;
+  color: var(--pulse-success-text);
 }
 
 .deadline-stale-pill {
@@ -5730,7 +5739,7 @@ body.light .student-submitted-pill {
 
 body.light .deadline-stale-pill {
   background-color: #fffbe6;
-  color: #d48806;
+  color: var(--pulse-warning-text);
 }
 
 .pulse-deadline-modal {
@@ -5841,7 +5850,7 @@ body.light .deadline-hint-banner {
 }
 
 .compare-chip-remove:hover {
-  color: #ff4d4f;
+  color: var(--pulse-danger-text);
 }
 
 .compare-search-wrap {
@@ -5880,7 +5889,7 @@ body.light .deadline-hint-banner {
   padding: 3px 9px;
   border-radius: 999px;
   background-color: rgba(73, 170, 25, 0.16);
-  color: #52c41a;
+  color: var(--pulse-success-text);
   font-weight: 500;
 }
 
@@ -5976,7 +5985,7 @@ body.light .m-calendar-liquid-trigger.is-open {
     rgba(235, 244, 255, 0.96) 0%,
     rgba(219, 234, 254, 0.92) 100%
   );
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 /* Full-screen Liquid-Fill Calendar Overlay */
@@ -6401,7 +6410,7 @@ body.light .liquid-cal-arrow-btn {
 body.light .liquid-cal-today-btn {
   background-color: #e6f4ff;
   border-color: #91caff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 body.light .liquid-cal-today-btn.is-current {
@@ -6502,7 +6511,7 @@ body.light .liquid-cal-today-btn.is-current {
 
 body.light .liquid-cal-count-pill.is-deadline {
   background-color: #fff7e6;
-  color: #d46b08;
+  color: var(--pulse-warning-text);
 }
 
 .liquid-cal-subblock {
@@ -6555,21 +6564,10 @@ body.light .liquid-cal-placement-box {
 }
 
 body.light .liquid-cal-placement-row.is-hint {
-  color: #d46b08;
+  color: var(--pulse-warning-text);
 }
 
-.liquid-cal-alignment-reason {
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--ant-color-text-tertiary);
-  word-break: break-word;
-}
 
-.liquid-cal-alignment-reason code {
-  font-family: var(--ant-font-mono);
-  font-size: 11px;
-  color: var(--ant-color-text-secondary);
-}
 
 /* Period Deadlines Section inside Overlay */
 .liquid-cal-period-section {
@@ -6727,7 +6725,7 @@ body.light .lesson-card.has-deadline-submitted:hover {
 .lesson-deadlines-toggle.is-overdue {
   background-color: #2c1618;
   border-color: #5b2526;
-  color: #dc4446;
+  color: var(--pulse-danger-text);
 }
 
 .lesson-deadlines-toggle.is-overdue:hover {
@@ -6749,7 +6747,7 @@ body.light .lesson-card.has-deadline-submitted:hover {
 body.light .lesson-deadlines-toggle.is-upcoming {
   background-color: #e6f4ff;
   border-color: #91caff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 body.light .lesson-deadlines-toggle.is-upcoming:hover {
@@ -6769,7 +6767,7 @@ body.light .lesson-deadlines-toggle.is-overdue:hover {
 body.light .lesson-deadlines-toggle.is-submitted {
   background-color: #f6ffed;
   border-color: #b7eb8f;
-  color: #389e0d;
+  color: var(--pulse-success-text);
 }
 
 body.light .lesson-deadlines-toggle.is-submitted:hover {
@@ -6940,7 +6938,7 @@ body.light .lesson-deadline-item:hover {
 }
 
 body.light .lesson-deadline-item-hint {
-  color: #d46b08;
+  color: var(--pulse-warning-text);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7006,7 +7004,7 @@ body.light .lesson-deadline-item-hint {
 .lesson-roadmap-btn:hover {
   background-color: rgba(255, 255, 255, 0.04);
   border-color: var(--ant-color-primary);
-  color: var(--ant-color-primary-hover);
+  color: var(--ant-color-link);
 }
 
 .lesson-roadmap-btn:focus-visible {
@@ -7023,7 +7021,7 @@ body.light .lesson-roadmap-btn {
 body.light .lesson-roadmap-btn:hover {
   background-color: #fafafa;
   border-color: #1677ff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .lesson-roadmap-label-mobile {
@@ -7058,7 +7056,7 @@ body.light .lesson-roadmap-btn:hover {
 body.light .lesson-roadmap-header-btn {
   background-color: #e6f4ff;
   border-color: #91caff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .m-standalone-roadmap-btn {
@@ -7070,7 +7068,7 @@ body.light .lesson-roadmap-header-btn {
 body.light .m-standalone-roadmap-btn {
   background-color: #e6f4ff;
   border-color: #91caff;
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 /* Disciplines card wrapper so roadmap button is never nested inside a button */
@@ -7194,7 +7192,7 @@ body.light .roadmap-modal {
 
 .roadmap-header-icon {
   font-size: 18px;
-  color: var(--ant-color-primary);
+  color: var(--ant-color-link);
   flex-shrink: 0;
 }
 
@@ -7263,7 +7261,7 @@ body.light .roadmap-modal {
 body.light .roadmap-metric-chip.is-points {
   background-color: #f6ffed;
   border-color: #b7eb8f;
-  color: #389e0d;
+  color: var(--pulse-success-text);
 }
 
 .roadmap-progress-track {
@@ -7733,7 +7731,7 @@ body.light .roadmap-status-corner.is-submitted {
 }
 
 body.light .roadmap-node-points {
-  color: #389e0d;
+  color: var(--pulse-success-text);
   background-color: #f6ffed;
   border-color: #b7eb8f;
 }
@@ -7784,13 +7782,13 @@ body.light .roadmap-node-points {
 
 body.light .roadmap-kind-pill {
   background-color: #e6f4ff;
-  color: #1677ff;
+  color: var(--ant-color-link);
   border-color: #91caff;
 }
 
 body.light .roadmap-kind-pill.is-milestone {
   background-color: #fffbe6;
-  color: #d48806;
+  color: var(--pulse-warning-text);
   border-color: #ffe58f;
 }
 
@@ -7877,7 +7875,7 @@ body.light .roadmap-inspector-rows {
 }
 
 .roadmap-inspector-value.is-success {
-  color: var(--ant-color-success);
+  color: var(--pulse-success-text);
   font-weight: 600;
 }
 
@@ -8082,27 +8080,8 @@ body.light .roadmap-inspector-rows {
   font-weight: 600;
 }
 
-.deadline-tech-details {
-  margin-top: 12px;
-  font-size: 12px;
-  color: var(--ant-color-text-tertiary);
-}
 
-.deadline-tech-details summary {
-  cursor: pointer;
-  user-select: none;
-  color: var(--ant-color-text-secondary);
-  font-weight: 500;
-}
 
-.deadline-tech-details-body {
-  margin-top: 6px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background-color: var(--ant-color-bg-elevated);
-  border: 1px solid var(--ant-color-border-secondary);
-  line-height: 1.45;
-}
 
 .pulse-btn-danger {
   background-color: var(--ant-color-error);
@@ -8520,7 +8499,7 @@ body.light .liquid-neck-item.is-selected {
 }
 
 body.light .liquid-neck-item-check {
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -8729,7 +8708,7 @@ body.light .lg-tab-btn {
 }
 
 body.light .lg-tab-btn.is-active {
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 .lg-tab-icon-wrap {
@@ -8887,7 +8866,7 @@ body.light .lg-quick-orb.is-menu-open {
     rgba(235, 244, 255, 0.96) 0%,
     rgba(219, 234, 254, 0.92) 100%
   );
-  color: #1677ff;
+  color: var(--ant-color-link);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 1),
     0 0 0 1.5px rgba(22, 119, 255, 0.2),
@@ -9037,7 +9016,7 @@ body.light .lg-quick-menu-item.is-selected {
 }
 
 body.light .lg-quick-menu-check {
-  color: #1677ff;
+  color: var(--ant-color-link);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -9045,5 +9024,26 @@ body.light .lg-quick-menu-check {
   .lg-quick-menu,
   .lg-quick-menu-item {
     animation: none !important;
+  }
+}
+
+.profile-calendar-mode .profile-row-right {
+  font-size: 13px;
+  min-width: 0;
+  text-align: right;
+}
+.profile-calendar-mode .profile-row-right .anticon {
+  font-size: 12px;
+}
+@media (max-width: 520px) {
+  .profile-list-row.profile-calendar-mode {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    text-align: left;
+  }
+  .profile-calendar-mode .profile-row-right {
+    margin-left: 30px;
+    justify-content: space-between;
   }
 }

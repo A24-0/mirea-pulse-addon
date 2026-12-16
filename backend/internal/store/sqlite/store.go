@@ -309,7 +309,7 @@ INSERT INTO users (id, display_name, email, student_code, role, group_id, group_
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
 	display_name = excluded.display_name,
-	email = CASE WHEN excluded.email != '' THEN excluded.email ELSE users.email END,
+	email = CASE WHEN excluded.auth_source != 'demo' THEN '' WHEN excluded.email != '' THEN excluded.email ELSE users.email END,
 	student_code = CASE WHEN excluded.student_code != '' THEN excluded.student_code ELSE users.student_code END,
 	role = excluded.role,
 	group_id = CASE WHEN excluded.group_id > 0 THEN excluded.group_id ELSE users.group_id END,

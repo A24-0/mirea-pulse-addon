@@ -200,14 +200,6 @@ export const DeadlineDetailModal: React.FC<DeadlineDetailModalProps> = ({ deadli
           </div>
         )}
 
-        {deadline.alignmentReason && (
-          <details className="deadline-tech-details">
-            <summary>Как рассчитан срок</summary>
-            <div className="deadline-tech-details-body">
-              Правило: <code>{deadline.alignmentReason}</code> ({deadline.strategy})
-            </div>
-          </details>
-        )}
 
         <div
           style={{

@@ -43,7 +43,7 @@
 .px-box .px-me,
 .px-box .px-option:has(:checked) {
   background: var(--px-tint);
-  color: var(--px-accent);
+  color: var(--ant-color-link);
 }
 .px-box .px-head {
   display: flex;
@@ -56,7 +56,7 @@
   text-align: left;
 }
 .px-head > .anticon:first-child {
-  color: var(--px-accent);
+  color: var(--ant-color-link);
   font-size: 18px;
 }
 .px-head > .anticon:last-child {
@@ -89,7 +89,7 @@
   border-color: #1966bf;
 }
 .px-box a {
-  color: var(--px-accent);
+  color: var(--ant-color-link);
 }
 .px-row,
 .px-box label {
@@ -116,7 +116,7 @@
 }
 .px-task strong,
 .px-box [role='alert'] {
-  color: var(--ant-color-error, #d95840);
+  color: var(--pulse-danger-text);
 }
 .px-place {
   display: grid;
@@ -175,7 +175,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--px-tint);
-  color: var(--px-accent) !important;
+  color: var(--ant-color-link) !important;
   font-weight: 500;
 }
 
@@ -213,7 +213,7 @@
 .px-study-chip.is-xp {
   border-color: color-mix(in srgb, var(--px-accent) 35%, transparent);
   background: var(--px-tint);
-  color: var(--px-accent);
+  color: var(--ant-color-link);
   font-weight: 600;
 }
 
@@ -292,7 +292,7 @@
 
 .px-box .px-study-tabs > button[aria-selected='true'] {
   background: var(--px-tint);
-  color: var(--px-accent);
+  color: var(--ant-color-link);
 }
 
 .px-study-subbar {
@@ -363,12 +363,12 @@
 
 .px-study-status-pill.is-passed {
   background: var(--px-tint);
-  color: var(--px-accent);
+  color: var(--ant-color-link);
 }
 
 .px-study-status-pill.is-mastered {
   background: color-mix(in srgb, var(--ant-color-success, #389e0d) 14%, transparent);
-  color: var(--ant-color-success, #52c41a);
+  color: var(--pulse-success-text);
 }
 
 .px-study-chapter-heading {
@@ -573,7 +573,7 @@
   padding: 6px 12px;
   border-radius: 10px;
   background: var(--px-tint);
-  color: var(--px-accent);
+  color: var(--ant-color-link);
   font-weight: 700;
   font-size: 15px;
   white-space: nowrap;
@@ -591,12 +591,12 @@
 
 .px-study-status-badge.is-ok {
   background: color-mix(in srgb, var(--ant-color-success, #389e0d) 14%, transparent);
-  color: var(--ant-color-success, #52c41a);
+  color: var(--pulse-success-text);
 }
 
 .px-study-status-badge.is-err {
   background: color-mix(in srgb, var(--ant-color-error, #d95840) 14%, transparent);
-  color: var(--ant-color-error, #d95840);
+  color: var(--pulse-danger-text);
 }
 
 .px-study-sm2 {
@@ -659,3 +659,15 @@
   font-size: 13px;
   line-height: 1.45;
 }
+.study-practice{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px}
+.study-practice details[open]{grid-column:1/-1}
+.study-practice summary,.px-study-chapter-card summary{cursor:pointer}
+.study-practice summary{font-size:13px;color:var(--ant-color-link);padding:10px 0}
+.study-practice details button{margin:0 6px 6px 0}
+details.px-study-chapter-card{display:block}
+.px-study-chapter-card summary{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center;list-style:none}
+.px-study-chapter-card summary::-webkit-details-marker{display:none}
+.px-study-chapter-card summary:after{content:'';width:7px;height:7px;border:solid var(--ant-color-text-secondary);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px}
+.px-study-chapter-card[open] summary:after{transform:rotate(225deg)}
+.px-study-chapter-card .px-study-chapter-top{grid-column:1/-1}
+.px-study-chapter-card[open] summary,.px-study-chapter-card[open] small{display:grid;margin-bottom:8px}

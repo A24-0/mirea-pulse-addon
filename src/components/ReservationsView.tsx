@@ -273,13 +273,13 @@ export const ReservationsView: React.FC<ReservationsViewProps> = ({
                       }}
                     >
                       <CalendarOutlined /> {b.dateIso} · {b.slot} ·{' '}
-                      <span style={{ color: '#49aa19' }}>Ожидает подтверждения</span>
+                      <span style={{ color: 'var(--pulse-success-text)' }}>Ожидает подтверждения</span>
                     </div>
                   </div>
                   <button
                     type="button"
                     className="pulse-btn"
-                    style={{ color: '#dc4446', borderColor: '#5c2324' }}
+                    style={{ color: 'var(--pulse-danger-text)', borderColor: '#5c2324' }}
                     onClick={() => handleCancelBooking(b.id)}
                   >
                     Отменить

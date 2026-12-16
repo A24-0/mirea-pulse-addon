@@ -166,8 +166,8 @@ export async function login(payload: AuthLoginRequest): Promise<AuthLoginRespons
   return resp;
 }
 
-export async function getMe(): Promise<AuthMeResponse> {
-  const res = await request<AuthMeResponse>('/api/auth/me', {
+export async function getMe(refreshProfile = false): Promise<AuthMeResponse> {
+  const res = await request<AuthMeResponse>(refreshProfile ? '/api/auth/me?profile=refresh' : '/api/auth/me', {
     clearAuthOn401: true,
   });
   if (res.sessionToken) {
