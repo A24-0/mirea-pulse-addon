@@ -6,7 +6,13 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     define: { __PULSE_SHARED__: JSON.stringify(mode !== 'standalone') },
+    optimizeDeps: {
+      entries: ['index.html'],
+    },
     server: {
+      watch: {
+        ignored: ['**/рабочая папка для разработки/**', '**/доки/**', '**/правила/**', '**/тз/**'],
+      },
       proxy: {
         '^/api/(events|community|study|me/(participations|milestones|certificates|recommendations)|staff/(notifications|certificates))(/|[?]|$)': {
           target: env.PULSE_EVENTS_TARGET || 'http://127.0.0.1:5194',

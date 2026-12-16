@@ -226,14 +226,17 @@ func TestScheduleEndpointsDeadlinesPeriodAndSyncIdempotency(t *testing.T) {
 	}
 
 	// 3. Repeated POST /api/sdo/sync must be strictly idempotent (zero duplicate rows).
-	rec1 := doReq(t, h, http.MethodPost, "/api/sdo/sync", "", map[string]any{"group": "ЭФБО-13-24"})
+	authRec := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{"mode": "demo", "accountId": "demo-efbo-13"})
+	var authRes domain.AuthLoginResponse
+	_ = json.Unmarshal(authRec.Body.Bytes(), &authRes)
+	rec1 := doReq(t, h, http.MethodPost, "/api/sdo/sync", authRes.SessionToken, map[string]any{"group": "ЭФБО-13-24"})
 	if rec1.Code != http.StatusOK {
 		t.Fatalf("sync1 failed (%d): %s", rec1.Code, rec1.Body.String())
 	}
 	var sync1 domain.SyncResult
 	_ = json.Unmarshal(rec1.Body.Bytes(), &sync1)
 
-	rec2 := doReq(t, h, http.MethodPost, "/api/sdo/sync", "", map[string]any{"group": "ЭФБО-13-24"})
+	rec2 := doReq(t, h, http.MethodPost, "/api/sdo/sync", authRes.SessionToken, map[string]any{"group": "ЭФБО-13-24"})
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("sync2 failed (%d): %s", rec2.Code, rec2.Body.String())
 	}
@@ -317,6 +320,7 @@ func TestSdoSessionCookieLoginAndBrowserSessionCookie(t *testing.T) {
 	cfg.MireaSdoBase = sdoSrv.URL
 	cfg.MireaSsoBase = sdoSrv.URL
 	cfg.SemesterStart = time.Date(2026, 9, 1, 0, 0, 0, 0, config.MoscowLoc)
+	cfg.EnableLiveMireaAuth = true
 
 	srv := NewServer(cfg, st, schedule.NewClient(cfg), sdo.NewCollector(cfg), auth.NewClient(cfg), nil).
 		WithClock(func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, config.MoscowLoc) })
@@ -387,11 +391,11 @@ func TestSdoSessionCookieLoginAndBrowserSessionCookie(t *testing.T) {
 	cfgKC.MireaScheduleFallback = ""
 	cfgKC.MireaSdoBase = kcSrv.URL
 	cfgKC.SemesterStart = time.Date(2026, 9, 1, 0, 0, 0, 0, config.MoscowLoc)
+	cfgKC.EnableLiveMireaAuth = true
 	srvKC := NewServer(cfgKC, st, schedule.NewClient(cfgKC), sdo.NewCollector(cfgKC), auth.NewClient(cfgKC), nil).
 		WithClock(func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, config.MoscowLoc) })
-	syncExpiredRec := doReq(t, srvKC.Handler(), http.MethodPost, "/api/sdo/sync", "", map[string]any{
-		"group":         "ЭФБО-13-24",
-		"moodleSession": "expired-moodle-cookie",
+	syncExpiredRec := doReq(t, srvKC.Handler(), http.MethodPost, "/api/sdo/sync", loginRes.SessionToken, map[string]any{
+		"group": loginRes.User.GroupTitle,
 	})
 	if syncExpiredRec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401 on expired SDO session hitting Keycloak SSO, got %d: %s", syncExpiredRec.Code, syncExpiredRec.Body.String())
@@ -491,6 +495,7 @@ func newTestServerWithMocks(t *testing.T, clock time.Time, collector domain.SdoC
 	cfg.MireaSsoBase = "http://127.0.0.1:1"
 	cfg.SemesterStart = time.Date(2026, 9, 1, 0, 0, 0, 0, config.MoscowLoc)
 	cfg.ScheduleCacheTTL = 1 * time.Hour
+	cfg.EnableLiveMireaAuth = true
 
 	if authClient == nil {
 		authClient = auth.NewClient(cfg)
@@ -714,7 +719,13 @@ func TestLoginResilienceOnSdoErrorAndExplicitSyncExpiredSession(t *testing.T) {
 	failAll.Store(false)
 
 	// 3. Explicit POST /api/sdo/sync with expired MoodleSession still returns 401 ERR_SESSION_EXPIRED.
-	recExpired := doReq(t, h, http.MethodPost, "/api/sdo/sync", "", map[string]any{
+	recExpLogin := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{
+		"mode":          "sdo_session",
+		"moodleSession": "expired-moodle-session",
+	})
+	var loginExp domain.AuthLoginResponse
+	_ = json.Unmarshal(recExpLogin.Body.Bytes(), &loginExp)
+	recExpired := doReq(t, h, http.MethodPost, "/api/sdo/sync", loginExp.SessionToken, map[string]any{
 		"group":         "ЭФБО-13-24",
 		"moodleSession": "expired-moodle-session",
 	})
@@ -730,8 +741,14 @@ func TestLoginResilienceOnSdoErrorAndExplicitSyncExpiredSession(t *testing.T) {
 	}
 
 	// 4. Explicit POST /api/sdo/sync forces fresh sync and returns contentHash + cached: false.
+	recDemo := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{
+		"mode":      "demo",
+		"accountId": "demo-efbo-13",
+	})
+	var loginDemo domain.AuthLoginResponse
+	_ = json.Unmarshal(recDemo.Body.Bytes(), &loginDemo)
 	callsBefore := collector.calls.Load()
-	recSync := doReq(t, h, http.MethodPost, "/api/sdo/sync", "", map[string]any{
+	recSync := doReq(t, h, http.MethodPost, "/api/sdo/sync", loginDemo.SessionToken, map[string]any{
 		"group": "ЭФБО-13-24",
 	})
 	if recSync.Code != http.StatusOK {
@@ -892,6 +909,7 @@ END:VCALENDAR
 	cfg.MireaSsoBase = sdoSrv.URL
 	cfg.SemesterStart = semStart
 	cfg.ScheduleCacheTTL = 1 * time.Hour
+	cfg.EnableLiveMireaAuth = true
 
 	srv := NewServer(cfg, st, schedule.NewClient(cfg), sdo.NewCollector(cfg), auth.NewClient(cfg), nil).
 		WithClock(func() time.Time { return now })
@@ -1068,6 +1086,7 @@ END:VCALENDAR
 	cfg.MireaSsoBase = "http://127.0.0.1:1"
 	cfg.SemesterStart = semStart
 	cfg.ScheduleCacheTTL = 1 * time.Hour
+	cfg.EnableLiveMireaAuth = true
 
 	srv := NewServer(cfg, st, schedule.NewClient(cfg), collector, authStub, nil).
 		WithClock(func() time.Time { return now })
@@ -1630,7 +1649,13 @@ func TestFallbackSyncNeverOverwritesLiveSdoActivitiesAndReusesCatalogForSiblingG
 	h := srv.Handler()
 
 	// 1. Live sync for ЭФБО-13-24 populates sdo_activities with real numeric SdoModIDs.
-	recLive := doReq(t, h, http.MethodPost, "/api/sdo/sync", "", map[string]any{
+	authRec := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{
+		"mode":          "sdo_session",
+		"moodleSession": "efbo13-live-session",
+	})
+	var authRes domain.AuthLoginResponse
+	_ = json.Unmarshal(authRec.Body.Bytes(), &authRes)
+	recLive := doReq(t, h, http.MethodPost, "/api/sdo/sync", authRes.SessionToken, map[string]any{
 		"group":         "ЭФБО-13-24",
 		"moodleSession": "efbo13-live-session",
 	})
@@ -1716,5 +1741,80 @@ func TestFallbackSyncNeverOverwritesLiveSdoActivitiesAndReusesCatalogForSiblingG
 	// Uncovered subjects in ЭФБО-17-24's schedule (e.g. DevOps) should still be supplemented from fallback fixtures.
 	if _, ok := byMod["demo-942578"]; !ok {
 		t.Fatalf("expected uncovered DevOps subject supplemented from fallback (demo-942578)")
+	}
+}
+
+func TestP0SecurityGuards(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, config.MoscowLoc)
+	st, err := sqlite.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer st.Close()
+
+	cfg := config.Load()
+	cfg.MireaScheduleBase = "http://127.0.0.1:1"
+	cfg.MireaScheduleFallback = ""
+	cfg.CORSOrigins = nil
+	cfg.EnableLiveMireaAuth = false
+	// sha256("secret-officer-pass")
+	cfg.DemoPasswordHashes = map[string]string{
+		"officer": "93f3b6f699e7790e26f2b3a9f3e7b8a846722d97fd1f1d1f21d7c46a3db9d8aa",
+	}
+	// Compute exact hash dynamically for clean assertion
+	t.Setenv("DEMO_PASSWORD_OFFICER_HASH", "")
+	cfg.DemoPasswordHashes = map[string]string{
+		"officer": "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8", // sha256("password")
+	}
+
+	srv := NewServer(cfg, st, schedule.NewClient(cfg), sdo.NewCollector(cfg), auth.NewClient(cfg), nil).
+		WithClock(func() time.Time { return now })
+	h := srv.Handler()
+
+	// 1. Unauthenticated POST /api/sdo/sync must return 401.
+	if rec := doReq(t, h, http.MethodPost, "/api/sdo/sync", "", map[string]any{"group": "ЭФБО-13-24"}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on unauthenticated /api/sdo/sync, got %d", rec.Code)
+	}
+
+	// 2. Live MIREA login disabled by default must return 403.
+	if rec := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{
+		"mode": "mirea", "username": "u", "password": "p",
+	}); rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when live MIREA auth is disabled, got %d", rec.Code)
+	}
+
+	// 3. Protected officer demo account rejects missing/wrong password with 401 and accepts valid password with 200.
+	// Also verify fail-closed behavior: when DemoPasswordHashes is configured (e.g. only for "officer"),
+	// another demo account ("demo-efbo-13") without a matching hash must NOT bypass password check.
+	if rec := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{
+		"mode": "demo", "accountId": "demo-efbo-13",
+	}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 (fail-closed) for student demo when DemoPasswordHashes only configures officer, got %d", rec.Code)
+	}
+	if rec := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{
+		"mode": "demo", "accountId": "demo-officer",
+	}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on officer demo login without password, got %d", rec.Code)
+	}
+	if rec := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{
+		"mode": "demo", "accountId": "demo-officer", "password": "wrong",
+	}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on officer demo login with wrong password, got %d", rec.Code)
+	}
+	if rec := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]any{
+		"mode": "demo", "accountId": "demo-officer", "password": "password",
+	}); rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on officer demo login with valid password, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 4. Empty CORSOrigins must NOT allow arbitrary origins.
+	if srv.isOriginAllowed("https://evil.example") {
+		t.Fatalf("empty CORSOrigins must reject arbitrary origin")
+	}
+
+	// 5. Security headers present.
+	recHealth := doReq(t, h, http.MethodGet, "/api/health", "", nil)
+	if recHealth.Header().Get("X-Content-Type-Options") != "nosniff" || recHealth.Header().Get("X-Frame-Options") != "DENY" {
+		t.Fatalf("missing security headers: %+v", recHealth.Header())
 	}
 }

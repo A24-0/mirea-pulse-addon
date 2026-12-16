@@ -80,7 +80,7 @@ X-META-DISCIPLINE;VALUE=TEXT:Технологии разработки прил�
 X-META-FULL_LESSON_TYPE;VALUE=TEXT:Практические занятия
 X-META-GROUP;VALUE=TEXT;ID=5024;TYPE=1:ЭФБО-13-24
 X-META-LESSON_TYPE;VALUE=TEXT:ПР
-X-META-TEACHER;VALUE=TEXT;ID=1282;TYPE=2:Гиматдинов Д. М.
+X-META-TEACHER;VALUE=TEXT;ID=9901;TYPE=2:Соколов И. П.
 X-SCHEDULE_VERSION-ID:4772
 END:VEVENT
 BEGIN:VEVENT
@@ -138,7 +138,7 @@ func TestParseICalRRuleExdateTranspMetaAndPairNumber(t *testing.T) {
 			}
 		case domain.LessonTypePR:
 			satPRCount++
-			if l.Teacher != "Гиматдинов Д. М." || l.CampusID != "v78" || l.Room != "В-401-1" {
+			if l.Teacher != "Соколов И. П." || l.CampusID != "v78" || l.Room != "В-401-1" {
 				t.Fatalf("unexpected PR metadata: %+v", l)
 			}
 		case domain.LessonTypeZAC:

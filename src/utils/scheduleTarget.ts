@@ -8,7 +8,7 @@ export interface CanonicalTargetInput {
 const ICAL_LINK_RE = /\/schedule\/api\/ical\/(\d+)\/(\d+)/;
 
 /**
- * Extracts canonical MIREA target key (`targetType:id`, e.g. `2:1282`) from a
+ * Extracts canonical MIREA target key (`targetType:id`, e.g. `2:9901`) from a
  * ScheduleTarget or SavedSchedule, falling back to `targetTitle` when no
  * canonical ID can be determined.
  */

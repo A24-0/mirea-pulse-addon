@@ -139,7 +139,7 @@ func (c *Client) ResolveTarget(ctx context.Context, targetQuery string) (domain.
 		return domain.ScheduleTarget{}, fmt.Errorf("%w: empty schedule target", domain.ErrInvalidInput)
 	}
 
-	// Support explicit "1:5024" or "2:1282" format.
+	// Support explicit "1:5024" or "2:9901" format.
 	if parts := strings.SplitN(q, ":", 2); len(parts) == 2 {
 		tType, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
 		id, err2 := strconv.ParseInt(strings.TrimSpace(parts[1]), 10, 64)
@@ -544,7 +544,7 @@ func deriveFallbackQueries(q string) []string {
 		add(stripped)
 	}
 
-	// 2. Strip trailing abbreviated initials (e.g. "Гиматдинов Д. М.", "Иванов А.Б." -> "Гиматдинов").
+	// 2. Strip trailing abbreviated initials (e.g. "Соколов И. П.", "Иванов А.Б." -> "Соколов").
 	if stripped := strings.TrimSpace(trailingInitialsRegex.ReplaceAllString(q, "")); stripped != "" {
 		add(stripped)
 	}

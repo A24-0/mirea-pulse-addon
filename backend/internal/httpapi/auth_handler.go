@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"net/http"
@@ -29,9 +30,33 @@ func (s *Server) handleListDemoAccounts(w http.ResponseWriter, r *http.Request) 
 	}
 	_, _, authenticated := s.authenticateRequest(r)
 	s.writeJSON(w, http.StatusOK, map[string]any{
-		"accounts":      accounts,
-		"authenticated": authenticated,
+		"accounts":         accounts,
+		"authenticated":    authenticated,
+		"liveAuthEnabled":  s.cfg.EnableLiveMireaAuth,
+		"passwordRequired": len(s.cfg.DemoPasswordHashes) > 0,
 	})
+}
+
+func (s *Server) verifyDemoPassword(accountID, role, password string) bool {
+	if len(s.cfg.DemoPasswordHashes) == 0 {
+		return true
+	}
+	expected := s.cfg.DemoPasswordHashes[strings.ToLower(strings.TrimSpace(accountID))]
+	if expected == "" {
+		expected = s.cfg.DemoPasswordHashes[strings.ToLower(strings.TrimSpace(role))]
+	}
+	if expected == "" {
+		expected = s.cfg.DemoPasswordHashes["*"]
+	}
+	if expected == "" {
+		return false
+	}
+	if password == "" {
+		return false
+	}
+	sum := sha256.Sum256([]byte(password))
+	actual := hex.EncodeToString(sum[:])
+	return subtle.ConstantTimeCompare([]byte(actual), []byte(expected)) == 1
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -60,6 +85,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusNotFound, "ERR_ACCOUNT_NOT_FOUND", "Демо-аккаунт не найден")
 			return
 		}
+		if !s.verifyDemoPassword(demo.ID, string(demo.Role), req.Password) {
+			s.writeError(w, http.StatusUnauthorized, "ERR_INVALID_CREDENTIALS", "Неверный пароль тестового аккаунта")
+			return
+		}
 		user = domain.User{
 			ID:           demo.ID,
 			DisplayName:  demo.DisplayName,
@@ -74,6 +103,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 
 	case "sdo_session":
+		if !s.cfg.EnableLiveMireaAuth {
+			s.writeError(w, http.StatusForbidden, "ERR_LIVE_AUTH_DISABLED", "Вход по сессии СДО отключён на демо-стенде")
+			return
+		}
 		outcome, err := s.mireaAuth.LoginWithMoodleSession(r.Context(), req.MoodleSession)
 		if err != nil {
 			s.writeAuthFailure(w, err)
@@ -82,6 +115,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		user, moodleSession = s.buildMireaUser(outcome)
 
 	case "mirea":
+		if !s.cfg.EnableLiveMireaAuth {
+			s.writeError(w, http.StatusForbidden, "ERR_LIVE_AUTH_DISABLED", "Вход по реальным учётным данным МИРЭА отключён на демо-стенде")
+			return
+		}
 		outcome, err := s.mireaAuth.LoginWithCredentials(r.Context(), req.Username, req.Password)
 		if err != nil {
 			s.writeAuthFailure(w, err)
@@ -90,6 +127,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		user, moodleSession = s.buildMireaUser(outcome)
 
 	case "mirea_2fa":
+		if !s.cfg.EnableLiveMireaAuth {
+			s.writeError(w, http.StatusForbidden, "ERR_LIVE_AUTH_DISABLED", "Вход по реальным учётным данным МИРЭА отключён на демо-стенде")
+			return
+		}
 		outcome, err := s.mireaAuth.Submit2FACode(r.Context(), req.ChallengeID, req.Code)
 		if err != nil {
 			s.writeAuthFailure(w, err)

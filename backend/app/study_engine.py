@@ -389,7 +389,7 @@ def slugify_chapter(title: str) -> str:
 
 
 def _evidence_key(text: str) -> str:
-    """DeepTutor evidence_key normalization: PDF-resilient whitespace & hyphen normalization."""
+    """PDF-resilient whitespace & hyphen normalization for quote matching."""
     s = (text or "").replace("\r\n", "\n").replace("\r", "\n")
     for _ in range(2):
         s = HYPHEN_BREAK_RE.sub(r"\1\2", s)

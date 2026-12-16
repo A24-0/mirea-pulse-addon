@@ -9,7 +9,7 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
-// BreakerState mirrors the closed/open/half_open lifecycle from pymirea.
+// BreakerState represents the standard closed/open/half_open circuit breaker lifecycle.
 type BreakerState string
 
 const (

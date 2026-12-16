@@ -261,7 +261,7 @@ export interface AuthChallengeInfo {
 }
 
 export type AuthLoginRequest =
-  | { mode: 'demo'; accountId: string }
+  | { mode: 'demo'; accountId: string; password?: string }
   | { mode: 'mirea'; username: string; password: string }
   | { mode: 'mirea_2fa'; challengeId: string; code: string }
   | { mode: 'sdo_session'; moodleSession: string };

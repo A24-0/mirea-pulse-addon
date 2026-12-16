@@ -7,4 +7,3 @@ pytest==9.2.0
 python-multipart==0.0.34
 SQLAlchemy==2.1.10
 uvicorn==0.56.0
-httpx2==2.18.1

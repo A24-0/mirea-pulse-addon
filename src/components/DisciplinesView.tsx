@@ -80,7 +80,6 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
                 aria-label="Семестр"
               >
                 <option value={5}>5 семестр (актуальный)</option>
-                <option value={4}>4 семестр</option>
               </select>
 
               <button
@@ -122,7 +121,6 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
               aria-label="Семестр"
             >
               <option value={5}>5 семестр (Актуальный семестр)</option>
-              <option value={4}>4 семестр</option>
             </select>
 
             <button type="button" className="pulse-btn" onClick={() => setSearchOpen((v) => !v)}>

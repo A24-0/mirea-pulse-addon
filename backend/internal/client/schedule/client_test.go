@@ -44,11 +44,11 @@ func TestResolveTargetExplicitTypeIDAndNumeric(t *testing.T) {
 	ctx := context.Background()
 
 	// Teacher explicit type:id (in fallback catalog)
-	teacher, err := c.ResolveTarget(ctx, "2:1282")
+	teacher, err := c.ResolveTarget(ctx, "2:9901")
 	if err != nil {
-		t.Fatalf("ResolveTarget(2:1282) error: %v", err)
+		t.Fatalf("ResolveTarget(2:9901) error: %v", err)
 	}
-	if teacher.TargetType != 2 || teacher.ID != 1282 || teacher.Kind != "teacher" {
+	if teacher.TargetType != 2 || teacher.ID != 9901 || teacher.Kind != "teacher" {
 		t.Fatalf("unexpected teacher target: %+v", teacher)
 	}
 
@@ -136,21 +136,21 @@ func TestResolveTargetAbbreviatedTeacherFallbackDisambiguation(t *testing.T) {
 
 		var items []mockSearchItem
 		// Upstream returns empty for full abbreviated query, and returns multiple teachers for surname.
-		if match == "Гиматдинов" {
+		if match == "Соколов" {
 			items = []mockSearchItem{
 				{
-					ID:             1280,
-					TargetTitle:    "Гиматдинов А. С.",
-					FullTitle:      "Гиматдинов Алексей Сергеевич",
+					ID:             9900,
+					TargetTitle:    "Соколов А. С.",
+					FullTitle:      "Соколов Алексей Сергеевич",
 					ScheduleTarget: 2,
-					ICalLink:       "https://schedule-of.mirea.ru/schedule/api/ical/2/1280",
+					ICalLink:       "https://schedule-of.mirea.ru/schedule/api/ical/2/9900",
 				},
 				{
-					ID:             1282,
-					TargetTitle:    "Гиматдинов Д. М.",
-					FullTitle:      "Гиматдинов Дамир Маратович",
+					ID:             9901,
+					TargetTitle:    "Соколов И. П.",
+					FullTitle:      "Соколов Иван Петрович",
 					ScheduleTarget: 2,
-					ICalLink:       "https://schedule-of.mirea.ru/schedule/api/ical/2/1282",
+					ICalLink:       "https://schedule-of.mirea.ru/schedule/api/ical/2/9901",
 				},
 			}
 		} else if match == "Иванов" {
@@ -181,13 +181,13 @@ func TestResolveTargetAbbreviatedTeacherFallbackDisambiguation(t *testing.T) {
 	c := newTestScheduleClient(t, srv.URL)
 	ctx := context.Background()
 
-	// Case 1: "Гиматдинов Д. М." -> falls back to "Гиматдинов" and picks ID 1282 over 1280.
-	got, err := c.ResolveTarget(ctx, "Гиматдинов Д. М.")
+	// Case 1: "Соколов И. П." -> falls back to "Соколов" and picks ID 9901 over 9900.
+	got, err := c.ResolveTarget(ctx, "Соколов И. П.")
 	if err != nil {
-		t.Fatalf("ResolveTarget(Гиматдинов Д. М.) error: %v", err)
+		t.Fatalf("ResolveTarget(Соколов И. П.) error: %v", err)
 	}
-	if got.ID != 1282 || got.TargetType != 2 {
-		t.Fatalf("expected teacher 2:1282, got %+v", got)
+	if got.ID != 9901 || got.TargetType != 2 {
+		t.Fatalf("expected teacher 2:9901, got %+v", got)
 	}
 
 	// Case 2: "Иванов А.Б." (no space after dot) -> falls back to "Иванов" and matches full name "Иванов Андрей Борисович".

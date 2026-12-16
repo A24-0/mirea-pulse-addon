@@ -1,0 +1,18 @@
+FROM golang:1.26-alpine AS builder
+WORKDIR /src
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/cmd ./cmd
+COPY backend/internal ./internal
+RUN CGO_ENABLED=0 GOOS=linux go build -o /out/pulse-core ./cmd/server
+
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates tzdata poppler-utils
+WORKDIR /srv
+COPY --from=builder /out/pulse-core /usr/local/bin/pulse-core
+RUN mkdir -p /data
+ENV PORT=8094
+ENV DB_PATH=/data/shared.db
+ENV ENABLE_LIVE_MIREA_AUTH=false
+EXPOSE 8094
+CMD ["pulse-core"]

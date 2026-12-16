@@ -1237,3 +1237,49 @@ body.light .ev-pref-chips button[aria-pressed='true'] {
   .ev-controls .ev-tabs {grid-column:1/-1}
   .ev-controls .ev-search input {min-width:0}
 }
+
+.ev .ev-load {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  margin-left: 6px;
+}
+.ev .ev-load-low {
+  background: rgba(60, 186, 131, 0.14);
+  color: #65cc9d;
+  border: 1px solid rgba(60, 186, 131, 0.3);
+}
+.ev .ev-load-medium {
+  background: rgba(250, 173, 20, 0.14);
+  color: #f6c453;
+  border: 1px solid rgba(250, 173, 20, 0.32);
+}
+.ev .ev-load-high {
+  background: rgba(239, 68, 68, 0.16);
+  color: #ff8585;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+body.light .ev .ev-load-low {
+  background: #ecfdf5;
+  color: #0f766e;
+  border-color: #99f6e4;
+}
+body.light .ev .ev-load-medium {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+body.light .ev .ev-load-high {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+@media (max-width: 760px) {
+  .ev .ev-load {
+    margin-left: 0;
+  }
+}

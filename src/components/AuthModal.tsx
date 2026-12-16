@@ -20,6 +20,8 @@ interface AuthModalProps {
   demoAccounts: DemoAccount[];
   loadingAccounts: boolean;
   accountsError: string | null;
+  liveAuthEnabled?: boolean;
+  passwordRequired?: boolean;
   initialTab?: AuthModalTab;
   currentUser: User | null;
   onSuccess: (resp: AuthLoginResponse) => void;
@@ -31,11 +33,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   demoAccounts,
   loadingAccounts,
   accountsError,
+  liveAuthEnabled = false,
+  passwordRequired = false,
   initialTab = 'demo',
   currentUser,
   onSuccess,
 }) => {
-  const [tab, setTab] = useState<AuthModalTab>(initialTab);
+  const effectiveInitialTab: AuthModalTab = liveAuthEnabled ? initialTab : 'demo';
+  const [tab, setTab] = useState<AuthModalTab>(effectiveInitialTab);
+  const [selectedDemoId, setSelectedDemoId] = useState<string | null>(null);
+  const [demoPassword, setDemoPassword] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [twoFACode, setTwoFACode] = useState('');
@@ -47,29 +54,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   useEffect(() => {
     setUsername('');
     setPassword('');
+    setDemoPassword('');
     if (open) {
-      setTab(initialTab);
+      setTab(liveAuthEnabled ? initialTab : 'demo');
+      setSelectedDemoId(null);
       setErrorMsg(null);
       setChallenge(null);
       setTwoFACode('');
     }
-  }, [open, initialTab]);
+  }, [open, initialTab, liveAuthEnabled]);
 
   if (!open) return null;
 
-  const handleDemoLogin = async (accountId: string) => {
+  const handleDemoLogin = async (accountId: string, providedPassword?: string) => {
+    if (passwordRequired && !providedPassword) {
+      setSelectedDemoId(accountId);
+      setErrorMsg(null);
+      return;
+    }
     setSubmittingId(accountId);
     setErrorMsg(null);
     setChallenge(null);
     try {
-      const resp = await login({ mode: 'demo', accountId });
+      const resp = await login({
+        mode: 'demo',
+        accountId,
+        ...(providedPassword ? { password: providedPassword } : {}),
+      });
+      setDemoPassword('');
+      setSelectedDemoId(null);
       onSuccess(resp);
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
         setChallenge(err.challenge ?? null);
       } else {
-        setErrorMsg('Не удалось войти в демо-аккаунт. Попробуйте ещё раз');
+        setErrorMsg('Не удалось войти в тестовый аккаунт. Попробуйте ещё раз');
       }
     } finally {
       setSubmittingId(null);
@@ -202,10 +222,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--ant-color-text-secondary)', lineHeight: 1.45 }}>
-          Выберите демо-профиль, чтобы сразу открыть кабинет, или войдите через аккаунт РТУ МИРЭА.
+          {liveAuthEnabled
+            ? 'Выберите тестовый профиль или войдите через аккаунт РТУ МИРЭА.'
+            : passwordRequired
+              ? 'Выберите тестовый профиль и введите пароль из закрытой инструкции стенда.'
+              : 'Выберите тестовый профиль для демонстрации работы «Пульс.Навигатора» (синтетические данные).'}
         </p>
 
         {/* Auth mode tabs */}
+        {liveAuthEnabled && (
         <div className="pulse-segmented" role="tablist" aria-label="Способ входа">
           <button
             type="button"
@@ -250,6 +275,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <span>Сессия СДО</span>
           </button>
         </div>
+        )}
 
         {errorMsg && (
           <div
@@ -299,39 +325,74 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               demoAccounts.map((acc) => {
                 const isCurrent = currentUser?.id === acc.id;
                 const isBusy = submittingId === acc.id;
+                const isSelectedForPass = passwordRequired && selectedDemoId === acc.id;
                 return (
-                  <button
-                    key={acc.id}
-                    type="button"
-                    disabled={submittingId !== null}
-                    className={`auth-demo-card ${isCurrent ? 'is-current' : ''}`}
-                    onClick={() => handleDemoLogin(acc.id)}
-                  >
-                    <div className="auth-demo-card-top">
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-                        <UserOutlined style={{ color: 'var(--ant-color-primary)' }} />
-                        <span>{acc.displayName}</span>
-                      </span>
-                      <span className="lesson-pair-pill" style={{ fontSize: 12 }}>
-                        {isBusy ? (
-                          <>
-                            <LoadingOutlined style={{ marginRight: 6 }} />
-                            Входим…
-                          </>
-                        ) : (
-                          acc.groupTitle
-                        )}
-                      </span>
-                    </div>
-                    <div className="auth-demo-card-meta">
-                      <span className="auth-role-badge">{formatRoleLabel(acc.role)}</span>
-                      <span style={{ color: 'var(--ant-color-text-tertiary)' }}>{acc.studentCode}</span>
-                      {isCurrent && <span className="nfc-status-pill">Текущий</span>}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--ant-color-text-secondary)', marginTop: 4 }}>
-                      {acc.description}
-                    </div>
-                  </button>
+                  <div key={acc.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <button
+                      type="button"
+                      disabled={submittingId !== null}
+                      className={`auth-demo-card ${isCurrent || isSelectedForPass ? 'is-current' : ''}`}
+                      onClick={() => handleDemoLogin(acc.id)}
+                    >
+                      <div className="auth-demo-card-top">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+                          <UserOutlined style={{ color: 'var(--ant-color-primary)' }} />
+                          <span>{acc.displayName}</span>
+                        </span>
+                        <span className="lesson-pair-pill" style={{ fontSize: 12 }}>
+                          {isBusy ? (
+                            <>
+                              <LoadingOutlined style={{ marginRight: 6 }} />
+                              Входим…
+                            </>
+                          ) : (
+                            acc.groupTitle
+                          )}
+                        </span>
+                      </div>
+                      <div className="auth-demo-card-meta">
+                        <span className="auth-role-badge">{formatRoleLabel(acc.role)}</span>
+                        <span style={{ color: 'var(--ant-color-text-tertiary)' }}>{acc.studentCode}</span>
+                        {isCurrent && <span className="nfc-status-pill">Текущий</span>}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--ant-color-text-secondary)', marginTop: 4 }}>
+                        {acc.description}
+                      </div>
+                    </button>
+                    {isSelectedForPass && (
+                      <form
+                        className="auth-form"
+                        style={{ display: 'flex', gap: 8, marginBottom: 4 }}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!demoPassword.trim()) {
+                            setErrorMsg('Введите пароль тестового аккаунта');
+                            return;
+                          }
+                          void handleDemoLogin(acc.id, demoPassword);
+                        }}
+                      >
+                        <input
+                          type="password"
+                          className="pulse-input"
+                          style={{ flex: 1, height: 38 }}
+                          placeholder="Пароль тестового аккаунта"
+                          value={demoPassword}
+                          onChange={(e) => setDemoPassword(e.target.value)}
+                          disabled={submittingId !== null}
+                          autoFocus
+                        />
+                        <button
+                          type="submit"
+                          className="pulse-btn pulse-btn-primary"
+                          style={{ height: 38, padding: '0 16px' }}
+                          disabled={submittingId !== null}
+                        >
+                          Войти
+                        </button>
+                      </form>
+                    )}
+                  </div>
                 );
               })
             )}

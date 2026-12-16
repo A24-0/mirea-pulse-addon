@@ -344,7 +344,7 @@ func (c *Client) Submit2FACode(ctx context.Context, challengeID, code string) (d
 }
 
 func (c *Client) finishKeycloakFlow(ctx context.Context, httpClient *http.Client, respBody string, respURL *url.URL) (domain.MireaAuthOutcome, error) {
-	// Optional MAX account setup skip (matches pymirea logic: only if explicit showSkip=true).
+	// Optional 2FA setup skip: only when explicit showSkip=true is present.
 	for hops := 0; hops < 2; hops++ {
 		pageID := extractKCPageID(respBody)
 		if pageID == "max-account-config" || pageID == "max-account-config.ftl" ||

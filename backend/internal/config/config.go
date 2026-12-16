@@ -26,6 +26,8 @@ type Config struct {
 	ClientNameHeader        string
 	UserAgent               string
 	EnableLiveMireaFallback bool
+	EnableLiveMireaAuth     bool
+	DemoPasswordHashes      map[string]string
 }
 
 // MoscowLoc is the fixed UTC+3 timezone used across all MIREA schedules and SDO deadlines.
@@ -70,7 +72,36 @@ func Load() Config {
 		ClientNameHeader:        envOrDefault("MIREA_CLIENT_NAME", "pulse-mirea-go/1.0"),
 		UserAgent:               envOrDefault("HTTP_USER_AGENT", "PulseMireaBackend/1.0 (+https://schedule-of.mirea.ru)"),
 		EnableLiveMireaFallback: envBool("ENABLE_FALLBACK_CATALOG", true),
+		EnableLiveMireaAuth:     envBool("ENABLE_LIVE_MIREA_AUTH", false),
+		DemoPasswordHashes:      loadDemoPasswordHashes(),
 	}
+}
+
+func loadDemoPasswordHashes() map[string]string {
+	out := map[string]string{}
+	if h := strings.ToLower(strings.TrimSpace(os.Getenv("DEMO_PASSWORD_STUDENT_HASH"))); h != "" {
+		out["student"] = h
+		out["starosta"] = h
+	}
+	if h := strings.ToLower(strings.TrimSpace(os.Getenv("DEMO_PASSWORD_OFFICER_HASH"))); h != "" {
+		out["officer"] = h
+	}
+	for _, entry := range strings.Split(os.Getenv("DEMO_ACCOUNT_PASSWORDS"), ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		k, v, ok := strings.Cut(entry, ":")
+		if !ok {
+			continue
+		}
+		k = strings.ToLower(strings.TrimSpace(k))
+		v = strings.ToLower(strings.TrimSpace(v))
+		if k != "" && v != "" {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func envNonnegativeInt(key string, fallback int) int {

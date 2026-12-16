@@ -129,7 +129,14 @@ def change(event: str, data: Action, user=Depends(member), db=Depends(connection
             raise HTTPException(422, "Проверьте канал и текст сообщения")
         if not data.private:
             p["team"] = None
-        execute("INSERT INTO team_messages(event_id,team,author,body) VALUES (:e,:team,:u,:body)")
+        team_cond = "team IS NULL" if p["team"] is None else "team=:team"
+        dup = execute(f"""SELECT 1 FROM team_messages
+            WHERE event_id=:e AND author=:u AND body=:body
+              AND {team_cond}
+              AND sent >= now() - interval '5 seconds'
+            LIMIT 1""").first()
+        if not dup:
+            execute("INSERT INTO team_messages(event_id,team,author,body) VALUES (:e,:team,:u,:body)")
     elif act in ("join", "create"):
         if p["team"]:
             raise HTTPException(409, "Вы уже в команде")
@@ -165,8 +172,12 @@ def change(event: str, data: Action, user=Depends(member), db=Depends(connection
         if data.due > limits.cutoff:
             raise HTTPException(422, "Задача должна завершиться до окончания этапа или мероприятия")
         if data.target is None:
-            execute("""INSERT INTO team_tasks(team,stage,title,assignee,due)
-                VALUES (:team,:stage,:title,:assignee,:due)""")
+            dup_task = execute("""SELECT 1 FROM team_tasks
+                WHERE team=:team AND stage=:stage AND title=:title AND assignee=:assignee AND due=:due
+                LIMIT 1""").first()
+            if not dup_task:
+                execute("""INSERT INTO team_tasks(team,stage,title,assignee,due)
+                    VALUES (:team,:stage,:title,:assignee,:due)""")
         elif not execute("""UPDATE team_tasks SET stage=:stage,title=:title,assignee=:assignee,due=:due
                 WHERE team=:team AND id=:target""").rowcount:
             raise HTTPException(404, "Задача не найдена")
@@ -183,7 +194,7 @@ def attach(event: str, file: UploadFile, private: bool = Form(...), body: str = 
     if private and not p["team"]:
         raise HTTPException(403, "Вступите в команду")
     name = re.sub(r"[\\/\x00-\x1f]", "_", file.filename or "").strip()[:180]
-    if not name or name.rsplit(".", 1)[-1].lower() not in {
+    if not name or "." not in name or name.rsplit(".", 1)[-1].lower() not in {
         "pdf", "docx", "xlsx", "pptx", "csv", "txt", "md", "zip", "png", "jpg", "jpeg", "webp"
     }:
         raise HTTPException(422, "Выберите документ, изображение или ZIP")

@@ -60,6 +60,13 @@ def _headers(student_code: str, group: str = "ЭФБО-13-24") -> dict[str, str]
     }
 
 
+def _staff_headers(group: str = "ЭФБО-13-24") -> dict[str, str]:
+    return {
+        "x-api-key": "demo-staff",
+        "X-Demo-Group": quote(group),
+    }
+
+
 def _get_answer_map(client, course_id: int) -> dict[int, str]:
     """Read server-only correct_id directly from test DB (since public API never leaks it!)."""
     from app.db import connection
@@ -115,11 +122,11 @@ def test_group_shared_cache_contracts_and_individual_xp(client, monkeypatch):
     monkeypatch.setenv("STUDY_DISABLE_OLLAMA", "1")
     course_id = 77101
 
-    # 1. Student 1 ingests course materials once for ЭФБО-13-24
+    # 1. Staff ingests course materials once for ЭФБО-13-24
     r1 = client.post(
         f"/api/study/courses/{course_id}/ingest",
         json=SAMPLE_MATERIALS,
-        headers=_headers("00Д0001", "ЭФБО-13-24"),
+        headers=_staff_headers("ЭФБО-13-24"),
     )
     assert r1.status_code == 200, r1.text
     d1 = r1.json()
@@ -454,7 +461,7 @@ def test_five_real_mirea_sdo_materials_and_zero_leak(client, monkeypatch):
     resp = client.post(
         f"/api/study/courses/{course_id}/ingest",
         json=real_mirea_payload,
-        headers=_headers("00Д0010", "ЭФБО-13-24"),
+        headers=_staff_headers("ЭФБО-13-24"),
     )
     assert resp.status_code == 200, resp.text
     overview = resp.json()
@@ -578,7 +585,7 @@ def test_russian_rag_stemming_offtopic_guard_and_pdf_helpers(client, monkeypatch
     r = client.post(
         f"/api/study/courses/{course_id}/ingest",
         json=payload,
-        headers=_headers("00Д0020"),
+        headers=_staff_headers(),
     )
     assert r.status_code == 200
 
@@ -661,7 +668,7 @@ def test_anti_exploit_grading_refresh_preserves_progress_and_sm2_guards(client, 
     r = client.post(
         f"/api/study/courses/{course_id}/ingest",
         json=SAMPLE_MATERIALS,
-        headers=_headers("00Д0031", "ЭФБО-13-24"),
+        headers=_staff_headers("ЭФБО-13-24"),
     )
     assert r.status_code == 200
     d = r.json()
@@ -759,7 +766,7 @@ def test_anti_exploit_grading_refresh_preserves_progress_and_sm2_guards(client, 
     refreshed = client.post(
         f"/api/study/courses/{course_id}/ingest",
         json=updated_materials,
-        headers=_headers("00Д0032", "ЭФБО-13-24"),
+        headers=_staff_headers("ЭФБО-13-24"),
     )
     assert refreshed.status_code == 200
     assert len(refreshed.json()["chapters"]) == 3
@@ -845,7 +852,7 @@ def test_supports_more_than_12_topics(client, monkeypatch):
     r = client.post(
         f"/api/study/courses/{course_id}/ingest",
         json={"subjectName": "Большой семестровый курс", "demo": True, "items": items},
-        headers=_headers("00Д0040"),
+        headers=_staff_headers(),
     )
     assert r.status_code == 200
     assert len(r.json()["chapters"]) == 15
@@ -858,7 +865,7 @@ def test_live_course_replaces_demo_even_with_matching_hash(client, monkeypatch):
     monkeypatch.setenv("STUDY_DISABLE_OLLAMA", "1")
     path = "/api/study/courses/18688"
     headers = _headers("00Д0001", "ЭФБО-13-24")
-    assert client.post(path + "/ingest", json=SAMPLE_MATERIALS, headers=headers).json()["demo"]
+    assert client.post(path + "/ingest", json=SAMPLE_MATERIALS, headers=_staff_headers("ЭФБО-13-24")).json()["demo"]
     db = app.dependency_overrides[connection]()
     db.execute(sql_text("UPDATE study_courses SET warning_text=:w WHERE moodle_course_id=18688"),
                {"w": "Часть файлов СДО (3 шт.) оказалась сканами без текстового слоя"})
@@ -923,3 +930,41 @@ def test_incomplete_refresh_keeps_chapters(client, monkeypatch):
         assert client.get(path).json()["chapters"]==first["chapters"]
     finally:
         app.dependency_overrides.pop(study.get_student_context)
+
+
+def test_study_rbac_and_group_idor_protection(client, monkeypatch):
+    monkeypatch.setenv("STUDY_DISABLE_OLLAMA", "1")
+    course_id = 88404
+    non_demo_payload = {**SAMPLE_MATERIALS, "demo": False}
+
+    # Regular student MUST get 403 on /ingest
+    r_forbid = client.post(
+        f"/api/study/courses/{course_id}/ingest",
+        json=non_demo_payload,
+        headers=_headers("00Д0001", "ЭФБО-13-24"),
+    )
+    assert r_forbid.status_code == 403
+
+    # Staff can ingest course for ЭФБО-13-24
+    r_ok = client.post(
+        f"/api/study/courses/{course_id}/ingest",
+        json=non_demo_payload,
+        headers=_staff_headers("ЭФБО-13-24"),
+    )
+    assert r_ok.status_code == 200
+    ch_id = r_ok.json()["chapters"][0]["id"]
+
+    # Student in ЭФБО-13-24 can read course and chapter
+    assert client.get(f"/api/study/courses/{course_id}", headers=_headers("00Д0001", "ЭФБО-13-24")).status_code == 200
+    assert client.get(f"/api/study/courses/{course_id}/chapters/{ch_id}", headers=_headers("00Д0001", "ЭФБО-13-24")).status_code == 200
+
+    # Student from another group (БАСО-01-22) MUST get 403 (IDOR protection, including ?refresh=true!)
+    assert client.get(f"/api/study/courses/{course_id}", headers=_headers("00Д0099", "БАСО-01-22")).status_code == 403
+    assert client.get(f"/api/study/courses/{course_id}?refresh=true", headers=_headers("00Д0099", "БАСО-01-22")).status_code == 403
+    assert client.get(f"/api/study/courses/{course_id}/chapters/{ch_id}", headers=_headers("00Д0099", "БАСО-01-22")).status_code == 403
+    assert client.get(f"/api/study/courses/{course_id}/practice", headers=_headers("00Д0099", "БАСО-01-22")).status_code == 403
+    assert client.post(
+        f"/api/study/courses/{course_id}/ask",
+        json={"question": "Что такое репозиторий?"},
+        headers=_headers("00Д0099", "БАСО-01-22"),
+    ).status_code == 403

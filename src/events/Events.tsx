@@ -41,9 +41,54 @@ import {
   usePicks,
 } from './api';
 import { Office, Proof } from './Proof';
+import type { AlignedDeadline, LessonItem } from '../types';
 import './events.css';
 
-export default function Events({ path, go }: { path: string; go: Go }) {
+function computeWorkload(
+  isoDate: string | undefined,
+  scheduleByDate?: Record<string, LessonItem[]>,
+  deadlines?: AlignedDeadline[],
+): { level: 'low' | 'medium' | 'high'; label: string } | null {
+  if (!isoDate || (!scheduleByDate && !deadlines)) return null;
+  const ms = Date.parse(isoDate);
+  if (Number.isNaN(ms)) return null;
+  const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' }).format(new Date(ms));
+  const dlCount = (deadlines ?? []).filter((d) => {
+    if (d.isSubmitted || d.status === 'submitted') return false;
+    const due = d.effectiveDueAt || d.sdoDueAt;
+    if (!due) return false;
+    const dms = Date.parse(due);
+    if (Number.isNaN(dms)) return false;
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' }).format(new Date(dms)) === dayKey;
+  }).length;
+  const schedKeys = scheduleByDate ? Object.keys(scheduleByDate).sort() : [];
+  const inScheduleWindow =
+    schedKeys.length > 0 && dayKey >= schedKeys[0] && dayKey <= schedKeys[schedKeys.length - 1];
+  if (!inScheduleWindow && dlCount === 0) return null;
+  const lessonsCount = scheduleByDate?.[dayKey]?.length ?? 0;
+  const scoreVal = lessonsCount + dlCount * 2;
+  const detail =
+    lessonsCount > 0 && dlCount > 0
+      ? `${lessonsCount} п., ${dlCount} дедл.`
+      : lessonsCount > 0
+        ? `${lessonsCount} п.`
+        : `${dlCount} дедл.`;
+  if (scoreVal >= 4) return { level: 'high', label: `Высокая нагрузка (${detail})` };
+  if (scoreVal >= 2) return { level: 'medium', label: `Средняя нагрузка (${detail})` };
+  return { level: 'low', label: 'Свободно по парам' };
+}
+
+export default function Events({
+  path,
+  go,
+  scheduleByDate,
+  deadlines,
+}: {
+  path: string;
+  go: Go;
+  scheduleByDate?: Record<string, LessonItem[]>;
+  deadlines?: AlignedDeadline[];
+}) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [path]);
@@ -71,7 +116,7 @@ export default function Events({ path, go }: { path: string; go: Go }) {
         </button>
       </section>
     );
-  return <StudentEvents path={path} go={go} />;
+  return <StudentEvents path={path} go={go} scheduleByDate={scheduleByDate} academicDeadlines={deadlines} />;
 }
 const normalize = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim();
 const registrationClosed = (id: string, deadline: string, now: number) => id === 'nto-flight' || Date.parse(deadline) <= now;
@@ -82,7 +127,17 @@ function Saved({event, active, toggle}: {event: Entry; active: boolean; toggle: 
     {active ? <StarFilled /> : <StarOutlined />}
   </button>;
 }
-function StudentEvents({ path, go }: { path: string; go: Go }) {
+function StudentEvents({
+  path,
+  go,
+  scheduleByDate,
+  academicDeadlines,
+}: {
+  path: string;
+  go: Go;
+  scheduleByDate?: Record<string, LessonItem[]>;
+  academicDeadlines?: AlignedDeadline[];
+}) {
   const mine = useApi<string[]>('/me/participations');
   const certs = useApi<Certificate[]>('/me/certificates');
   const { picks, chosen, apply, direction, actual } = usePicks();
@@ -496,6 +551,14 @@ function StudentEvents({ path, go }: { path: string; go: Go }) {
                         </span>
                       )}
                       {!joined && registrationClosed(e.id, deadline, now) && <small className="ev-closed">Регистрация закрыта</small>}
+                      {!ended(e) && (() => {
+                        const load = computeWorkload(upcoming ? deadline : e.endsAt, scheduleByDate, academicDeadlines);
+                        return load ? (
+                          <span className={`ev-load ev-load-${load.level}`} title="Учебная нагрузка в дату ближайшего этапа">
+                            {load.label}
+                          </span>
+                        ) : null;
+                      })()}
                       <small>
                         <CalendarOutlined />{' '}
                         {ended(e) ? 'Завершено' : upcoming ? 'Регистрация до' : 'До'}{' '}

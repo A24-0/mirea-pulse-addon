@@ -90,9 +90,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/profile/weekly", s.requireAuth(s.weekly))
 	mux.HandleFunc("GET /api/subjects/study", s.requireAuth(s.study))
 	mux.HandleFunc("GET /api/subjects/roadmap", s.handleGetSubjectRoadmap)
-	mux.HandleFunc("POST /api/sdo/sync", s.handleSdoSync)
+	mux.HandleFunc("POST /api/sdo/sync", s.requireAuth(s.handleSdoSync))
 
-	return s.recoverMiddleware(s.corsMiddleware(s.logMiddleware(mux)))
+	return s.recoverMiddleware(s.securityHeadersMiddleware(s.corsMiddleware(s.logMiddleware(mux))))
 }
 
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
@@ -188,7 +188,7 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 
 func (s *Server) isOriginAllowed(origin string) bool {
 	if len(s.cfg.CORSOrigins) == 0 {
-		return true
+		return false
 	}
 	for _, allowed := range s.cfg.CORSOrigins {
 		if allowed == "*" || strings.EqualFold(allowed, origin) {
@@ -196,6 +196,15 @@ func (s *Server) isOriginAllowed(origin string) bool {
 		}
 	}
 	return false
+}
+
+func (s *Server) securityHeadersMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) logMiddleware(next http.Handler) http.Handler {

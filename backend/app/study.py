@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from .db import connection, engine
-from .roles import identity
+from .roles import identity, staff as require_staff
 from .study_engine import (
     QUESTION_TYPE_LABELS,
     build_study_pack,
@@ -776,28 +776,56 @@ def _index_course(course_id: int):
             _indexing.discard(course_id)
 
 
+def _ensure_course_access(db, course_id: int, ctx: StudentContext) -> None:
+    """Prevent IDOR: block access to non-demo courses linked exclusively to another group."""
+    row = db.execute(
+        text("SELECT is_demo FROM study_courses WHERE moodle_course_id = :cid"),
+        {"cid": course_id},
+    ).mappings().first()
+    if not row or row["is_demo"]:
+        return
+    groups = [
+        str(r[0])
+        for r in db.execute(
+            text("SELECT group_title FROM study_group_courses WHERE moodle_course_id = :cid"),
+            {"cid": course_id},
+        ).all()
+    ]
+    if groups and ctx.group_title not in groups:
+        raise HTTPException(403, "Нет доступа к учебным материалам другой группы")
+
+
 @router.post("/courses/{course_id}/ingest")
 def ingest_course_materials(
     course_id: int,
     background: BackgroundTasks,
     payload: ManualIngestRequest,
-    ctx: StudentContext = Depends(get_student_context),
+    _staff: str = Depends(require_staff),
+    x_demo_group: str = Header("ЭФБО-13-24"),
     db=Depends(connection, scope="function"),
 ):
     background.add_task(_index_course, course_id)
     if course_id < 1:
         raise HTTPException(400, "Некорректный ID курса")
+    group_title = unquote(x_demo_group).strip() or "ЭФБО-13-24"
+    staff_ctx = StudentContext(
+        user_id=_staff,
+        student_key=f"staff:{_staff}",
+        group_title=group_title,
+        display_name="Сотрудник УО",
+        auth_source="demo",
+    )
     with course_lock(course_id):
         raw_items = [item.model_dump() for item in payload.items]
         _persist_course_pack(
             db,
             course_id=course_id,
-            group_title=ctx.group_title,
+            group_title=group_title,
             subject_name=payload.subjectName,
             is_demo=payload.demo,
             raw_items=raw_items,
         )
-    return _load_course_overview(db, course_id, ctx, from_cache=False)
+    return _load_course_overview(db, course_id, staff_ctx, from_cache=False)
 
 
 @router.get("/courses/{course_id}")
@@ -812,6 +840,7 @@ def get_or_build_course(
     background.add_task(_index_course, course_id)
     if course_id < 1:
         raise HTTPException(400, "Выберите предмет")
+    _ensure_course_access(db, course_id, ctx)
 
     # Fast path: course already built and cached for this group/course!
     # If cached pack is demo-only and a real MIREA student arrives, refresh with real SDO materials.
@@ -823,16 +852,18 @@ def get_or_build_course(
         if existing and existing["status"] == "ready" and not (
             existing["is_demo"] and ctx.auth_source != "demo"
         ):
-            db.execute(
-                text(
-                    """
-                    INSERT INTO study_group_courses (group_title, moodle_course_id)
-                    VALUES (:grp, :cid)
-                    ON CONFLICT (group_title, moodle_course_id) DO NOTHING
-                    """
-                ),
-                {"grp": ctx.group_title, "cid": course_id},
-            )
+            _ensure_course_access(db, course_id, ctx)
+            if existing["is_demo"]:
+                db.execute(
+                    text(
+                        """
+                        INSERT INTO study_group_courses (group_title, moodle_course_id)
+                        VALUES (:grp, :cid)
+                        ON CONFLICT (group_title, moodle_course_id) DO NOTHING
+                        """
+                    ),
+                    {"grp": ctx.group_title, "cid": course_id},
+                )
             return _load_course_overview(db, course_id, ctx, from_cache=True)
 
     # SingleFlight lock: only 1 student in the group fetches & builds the course pack
@@ -845,16 +876,18 @@ def get_or_build_course(
             if existing and existing["status"] == "ready" and not (
                 existing["is_demo"] and ctx.auth_source != "demo"
             ):
-                db.execute(
-                    text(
-                        """
-                        INSERT INTO study_group_courses (group_title, moodle_course_id)
-                        VALUES (:grp, :cid)
-                        ON CONFLICT (group_title, moodle_course_id) DO NOTHING
-                        """
-                    ),
-                    {"grp": ctx.group_title, "cid": course_id},
-                )
+                _ensure_course_access(db, course_id, ctx)
+                if existing["is_demo"]:
+                    db.execute(
+                        text(
+                            """
+                            INSERT INTO study_group_courses (group_title, moodle_course_id)
+                            VALUES (:grp, :cid)
+                            ON CONFLICT (group_title, moodle_course_id) DO NOTHING
+                            """
+                        ),
+                        {"grp": ctx.group_title, "cid": course_id},
+                    )
                 return _load_course_overview(db, course_id, ctx, from_cache=True)
 
         fetched = _fetch_sdo_materials_from_go(course_id, ctx)
@@ -908,6 +941,7 @@ def get_chapter_detail(
     ctx: StudentContext = Depends(get_student_context),
     db=Depends(connection),
 ):
+    _ensure_course_access(db, course_id, ctx)
     ch = db.execute(
         text(
             """
@@ -971,6 +1005,7 @@ def get_practice_set(
     ctx: StudentContext = Depends(get_student_context),
     db=Depends(connection),
 ):
+    _ensure_course_access(db, course_id, ctx)
     if mode in ("weak_drill", "daily_review"):
         rows = db.execute(
             text(
@@ -1096,6 +1131,7 @@ def submit_quiz(
     ctx: StudentContext = Depends(get_student_context),
     db=Depends(connection),
 ):
+    _ensure_course_access(db, course_id, ctx)
     # Idempotency guard against double-click / network retry (restores full results!)
     if payload.idempotencyKey:
         prev = db.execute(
@@ -1452,6 +1488,7 @@ def ask_course(
     ctx: StudentContext = Depends(get_student_context),
     db=Depends(connection),
 ):
+    _ensure_course_access(db, course_id, ctx)
     query_text = payload.question.strip()
     query_stems = extract_query_stems(query_text)
 

@@ -33,12 +33,12 @@ var fallbackCatalog = []domain.ScheduleTarget{
 		ICalLink:    "https://schedule-of.mirea.ru/schedule/api/ical/1/5026",
 	},
 	{
-		ID:          1282,
+		ID:          9901,
 		TargetType:  2,
-		TargetTitle: "Гиматдинов Д. М.",
-		FullTitle:   "Гиматдинов Дамир Маратович",
+		TargetTitle: "Соколов И. П.",
+		FullTitle:   "Соколов Иван Петрович",
 		Kind:        "teacher",
-		ICalLink:    "https://schedule-of.mirea.ru/schedule/api/ical/2/1282",
+		ICalLink:    "https://schedule-of.mirea.ru/schedule/api/ical/2/9901",
 	},
 	{
 		ID:          273,
@@ -84,7 +84,7 @@ func fallbackICalForTarget(target domain.ScheduleTarget) string {
 		return fallbackEFBO1724ICS
 	case target.TargetType == 1 && (target.ID == 5026 || strings.EqualFold(target.TargetTitle, "ЭФБО-15-24")):
 		return fallbackEFBO1524ICS
-	case target.TargetType == 2 && (target.ID == 1282 || strings.Contains(strings.ToLower(target.TargetTitle), "гиматдинов")):
+	case target.TargetType == 2 && (target.ID == 9901 || strings.Contains(strings.ToLower(target.TargetTitle), "соколов")):
 		return fallbackTeacherICS
 	case target.TargetType == 3 && (target.ID == 273 || strings.Contains(strings.ToLower(target.TargetTitle), "в-401")):
 		return fallbackRoomICS
@@ -262,7 +262,7 @@ X-META-DISCIPLINE;VALUE=TEXT:Технологии разработки прил�
 X-META-FULL_LESSON_TYPE;VALUE=TEXT:Практические занятия
 X-META-GROUP;VALUE=TEXT;ID=5024;TYPE=1:ЭФБО-13-24
 X-META-LESSON_TYPE;VALUE=TEXT:ПР
-X-META-TEACHER;VALUE=TEXT;ID=1282;TYPE=2:Гиматдинов Д. М.
+X-META-TEACHER;VALUE=TEXT;ID=9901;TYPE=2:Соколов И. П.
 X-SCHEDULE_VERSION-ID:4772
 END:VEVENT
 BEGIN:VEVENT
@@ -383,7 +383,7 @@ X-META-DISCIPLINE;VALUE=TEXT:Технологии разработки прил�
 X-META-FULL_LESSON_TYPE;VALUE=TEXT:Практические занятия
 X-META-GROUP;VALUE=TEXT;ID=5028;TYPE=1:ЭФБО-17-24
 X-META-LESSON_TYPE;VALUE=TEXT:ПР
-X-META-TEACHER;VALUE=TEXT;ID=1282;TYPE=2:Гиматдинов Д. М.
+X-META-TEACHER;VALUE=TEXT;ID=9901;TYPE=2:Соколов И. П.
 X-SCHEDULE_VERSION-ID:4772
 END:VEVENT
 BEGIN:VEVENT
@@ -437,7 +437,7 @@ END:VCALENDAR
 const fallbackTeacherICS = `BEGIN:VCALENDAR
 PRODID:-//pulse-mirea-go//fallback//EN
 VERSION:2.0
-X-WR-CALNAME:Гиматдинов Д. М.
+X-WR-CALNAME:Соколов И. П.
 BEGIN:X-SCHEDULE-VERSION
 SVID:4772
 X-SV-START:2026-08-31T21:00:00.0000000Z
@@ -458,7 +458,7 @@ X-META-DISCIPLINE;VALUE=TEXT:Технологии разработки прил�
 X-META-FULL_LESSON_TYPE;VALUE=TEXT:Практические занятия
 X-META-GROUP;VALUE=TEXT;ID=5024;TYPE=1:ЭФБО-13-24
 X-META-LESSON_TYPE;VALUE=TEXT:ПР
-X-META-TEACHER;VALUE=TEXT;ID=1282;TYPE=2:Гиматдинов Д. М.
+X-META-TEACHER;VALUE=TEXT;ID=9901;TYPE=2:Соколов И. П.
 X-SCHEDULE_VERSION-ID:4772
 END:VEVENT
 END:VCALENDAR
@@ -488,7 +488,7 @@ X-META-DISCIPLINE;VALUE=TEXT:Технологии разработки прил�
 X-META-FULL_LESSON_TYPE;VALUE=TEXT:Практические занятия
 X-META-GROUP;VALUE=TEXT;ID=5024;TYPE=1:ЭФБО-13-24
 X-META-LESSON_TYPE;VALUE=TEXT:ПР
-X-META-TEACHER;VALUE=TEXT;ID=1282;TYPE=2:Гиматдинов Д. М.
+X-META-TEACHER;VALUE=TEXT;ID=9901;TYPE=2:Соколов И. П.
 X-SCHEDULE_VERSION-ID:4772
 END:VEVENT
 END:VCALENDAR

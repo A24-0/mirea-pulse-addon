@@ -17,7 +17,14 @@ import {
   UserPreferences,
 } from '../types';
 
-const SESSION_TOKEN_KEY = 'pulse_session_token_v1';
+const LEGACY_SESSION_TOKEN_KEY = 'pulse_session_token_v1';
+let inMemorySessionToken: string | null = null;
+
+try {
+  localStorage.removeItem(LEGACY_SESSION_TOKEN_KEY);
+} catch {
+  // ignore
+}
 
 export class ApiError extends Error {
   status: number;
@@ -34,22 +41,15 @@ export class ApiError extends Error {
 }
 
 export function getStoredSessionToken(): string | null {
-  try {
-    return localStorage.getItem(SESSION_TOKEN_KEY);
-  } catch {
-    return null;
-  }
+  return inMemorySessionToken;
 }
 
 export function setStoredSessionToken(token: string | null): void {
+  inMemorySessionToken = token;
   try {
-    if (token) {
-      localStorage.setItem(SESSION_TOKEN_KEY, token);
-    } else {
-      localStorage.removeItem(SESSION_TOKEN_KEY);
-    }
+    localStorage.removeItem(LEGACY_SESSION_TOKEN_KEY);
   } catch {
-    // ignore storage quota errors
+    // ignore storage errors
   }
 }
 
@@ -105,7 +105,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     throw new ApiError(
       0,
       'ERR_NETWORK',
-      'Не удалось подключиться к серверу Пульс (localhost:8080). Проверьте, запущен ли бэкенд.'
+      'Не удалось подключиться к серверу «Пульс.Навигатор». Проверьте соединение и доступность бэкенда.'
     );
   } finally {
     if (timerId !== null) {
@@ -148,8 +148,18 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   return (parsed ?? {}) as T;
 }
 
-export async function getAuthAccounts(): Promise<{ accounts: DemoAccount[]; authenticated?: boolean }> {
-  return request<{ accounts: DemoAccount[]; authenticated?: boolean }>('/api/auth/accounts', {
+export async function getAuthAccounts(): Promise<{
+  accounts: DemoAccount[];
+  authenticated?: boolean;
+  liveAuthEnabled?: boolean;
+  passwordRequired?: boolean;
+}> {
+  return request<{
+    accounts: DemoAccount[];
+    authenticated?: boolean;
+    liveAuthEnabled?: boolean;
+    passwordRequired?: boolean;
+  }>('/api/auth/accounts', {
     clearAuthOn401: false,
   });
 }

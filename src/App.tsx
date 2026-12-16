@@ -74,6 +74,7 @@ const LS_COLORED_KEY = 'new_pulse_colored_tags_v1';
 const LS_QUICK_KEY = 'new_pulse_quick_service_v1';
 const LS_THEME_KEY = 'new_pulse_theme_v1';
 const LS_NOTIF_KEY = 'new_pulse_notifications_v1';
+const LS_READ_REMINDERS_KEY = 'new_pulse_read_reminders_v1';
 const LS_SCANNER_NAV_KEY = 'new_pulse_scanner_in_nav_v1';
 const LS_PIN_BREADCRUMB_KEY = 'new_pulse_pin_breadcrumb_v1';
 const LS_EVENT_STRIP_KEY = 'new_pulse_show_event_strip_v1';
@@ -152,6 +153,8 @@ export function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [preferences, setPreferences] = useState<UserPreferences | null>(null);
   const [demoAccounts, setDemoAccounts] = useState<DemoAccount[]>([]);
+  const [liveAuthEnabled, setLiveAuthEnabled] = useState(false);
+  const [passwordRequired, setPasswordRequired] = useState(false);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -319,6 +322,8 @@ export function App() {
         serverHasSession = Boolean(accRes.authenticated);
         if (active) {
           setDemoAccounts(accRes.accounts || []);
+          setLiveAuthEnabled(Boolean(accRes.liveAuthEnabled));
+          setPasswordRequired(Boolean(accRes.passwordRequired));
           setAccountsError(null);
         }
       } catch (err) {
@@ -748,8 +753,68 @@ export function App() {
   const pathname = url.pathname;
   const searchParams = url.searchParams;
 
+  const [readReminderIds, setReadReminderIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(LS_READ_REMINDERS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_READ_REMINDERS_KEY, JSON.stringify(readReminderIds));
+    } catch {
+      // ignore
+    }
+  }, [readReminderIds]);
+
+  const smartDeadlineNotifications = useMemo<NotificationItem[]>(() => {
+    const readSet = new Set(readReminderIds);
+    const nowMs = Date.now();
+    const out: NotificationItem[] = [];
+    for (const d of calendarDeadlines) {
+      if (d.isSubmitted || d.status === 'submitted') continue;
+      const dueIso = d.effectiveDueAt || d.sdoDueAt;
+      if (!dueIso) continue;
+      const dueMs = Date.parse(dueIso);
+      if (Number.isNaN(dueMs)) continue;
+      const diffDays = Math.ceil((dueMs - nowMs) / 86_400_000);
+      if (diffDays < 0 || diffDays > 7) continue;
+      const isUrgent = diffDays <= 3;
+      const id = `${isUrgent ? 'dl-3d-' : 'dl-7d-'}${d.id}`;
+      const formatted = new Intl.DateTimeFormat('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Europe/Moscow',
+      }).format(new Date(dueMs));
+      out.push({
+        id,
+        dateGroup: isUrgent ? 'Умные напоминания (≤ 3 дня)' : 'Умные напоминания (≤ 7 дней)',
+        title: isUrgent ? 'Срочно: дедлайн ≤ 3 дней' : 'Напоминание: дедлайн ≤ 7 дней',
+        body: `${d.subjectName}: ${d.title} — сдача ${formatted} МСК`,
+        time: diffDays === 0 ? 'Сегодня' : `Через ${diffDays} дн.`,
+        unread: !readSet.has(id),
+        targetPath: '/lessons/visiting-logs',
+      });
+    }
+    return out;
+  }, [calendarDeadlines, readReminderIds]);
+
+  const allNotifications = useMemo(
+    () => [...smartDeadlineNotifications, ...notifications],
+    [smartDeadlineNotifications, notifications]
+  );
+
   const activeQuickService = getQuickServiceById(quickServiceId);
-  const unreadNotificationsCount = notifications.filter((n) => n.unread).length;
+  const unreadNotificationsCount = allNotifications.filter((n) => n.unread).length;
 
   const eventPage = pathname === '/events' || pathname.startsWith('/events/');
   const isScannerRoute = pathname.startsWith('/scanner');
@@ -872,7 +937,13 @@ export function App() {
     if (eventPage) {
       return (
         <Suspense fallback={<div role="status">Загрузка мероприятий…</div>}>
-          <Events path={pathname} go={navigate} key={pathname} />
+          <Events
+            path={pathname}
+            go={navigate}
+            scheduleByDate={scheduleByDate}
+            deadlines={calendarDeadlines}
+            key={pathname}
+          />
         </Suspense>
       );
     }
@@ -1042,15 +1113,22 @@ export function App() {
     if (pathname === '/settings/notifications') {
       return (
         <NotificationsView
-          notifications={notifications}
-          onMarkAllRead={() =>
-            setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
-          }
-          onMarkOneRead={(id) =>
-            setNotifications((prev) =>
-              prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
-            )
-          }
+          notifications={allNotifications}
+          onMarkAllRead={() => {
+            setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+            setReadReminderIds((prev) =>
+              Array.from(new Set([...prev, ...smartDeadlineNotifications.map((n) => n.id)]))
+            );
+          }}
+          onMarkOneRead={(id) => {
+            if (id.startsWith('dl-')) {
+              setReadReminderIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+            } else {
+              setNotifications((prev) =>
+                prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
+              );
+            }
+          }}
           onNavigate={navigate}
           onBack={() => navigate('/settings')}
         />
@@ -1108,6 +1186,8 @@ export function App() {
       demoAccounts={demoAccounts}
       loadingAccounts={loadingAccounts}
       accountsError={accountsError}
+      liveAuthEnabled={liveAuthEnabled}
+      passwordRequired={passwordRequired}
       initialTab={authModalTab}
       currentUser={authUser}
       onSuccess={handleLoginSuccess}

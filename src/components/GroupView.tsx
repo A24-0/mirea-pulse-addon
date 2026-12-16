@@ -104,7 +104,7 @@ export const GroupView: React.FC<GroupViewProps> = ({
                 </div>
                 <div className="m-info-field">
                   <span className="m-info-label">Вышестоящее подразделение</span>
-                  <div className="m-info-val">ИПТИП</div>
+                  <div className="m-info-val">ИРИП</div>
                 </div>
               </div>
             </div>
@@ -197,7 +197,7 @@ export const GroupView: React.FC<GroupViewProps> = ({
               </div>
               <div className="detail-row">
                 <span className="detail-label">Вышестоящее подразделение</span>
-                <span className="detail-value">ИПТИП</span>
+                <span className="detail-value">ИРИП</span>
               </div>
             </div>
           </div>

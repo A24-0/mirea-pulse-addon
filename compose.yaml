@@ -1,29 +1,78 @@
-name: mirea-angelina
+name: pulse-navigator
 services:
   db:
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_DB: pulse
       POSTGRES_USER: pulse
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a local DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-pulse_local_demo}
     volumes:
-      - data:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U pulse -d pulse"]
+      test: ["CMD-SHELL", "pg_isready -U pulse -d pulse"]
       interval: 3s
       retries: 20
-  web:
-    build: .
-    ports:
-      - "127.0.0.1:5190:5190"
+
+  core-api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.core
     environment:
-      DATABASE_URL: postgresql+psycopg://pulse:${DB_PASSWORD}@db/pulse
-      PULSE_DEMO: "1"
-      OLLAMA_URL: http://host.docker.internal:11434
+      PORT: "8094"
+      DB_PATH: /data/shared.db
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5195,http://127.0.0.1:5195}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SESSION_TTL: ${SESSION_TTL:-168h}
+      ENABLE_FALLBACK_CATALOG: ${ENABLE_FALLBACK_CATALOG:-true}
+      ENABLE_LIVE_MIREA_AUTH: ${ENABLE_LIVE_MIREA_AUTH:-false}
+      DEMO_PASSWORD_STUDENT_HASH: ${DEMO_PASSWORD_STUDENT_HASH:-}
+      DEMO_PASSWORD_OFFICER_HASH: ${DEMO_PASSWORD_OFFICER_HASH:-}
+      DEMO_ACCOUNT_PASSWORDS: ${DEMO_ACCOUNT_PASSWORDS:-}
+      SEMESTER_START: ${SEMESTER_START:-2026-09-01}
+      ON_TIME_SUBMISSION_XP: ${ON_TIME_SUBMISSION_XP:-10}
+      XP_PER_LEVEL: ${XP_PER_LEVEL:-100}
+      MIREA_SCHEDULE_BASE: ${MIREA_SCHEDULE_BASE:-https://schedule-of.mirea.ru}
+      MIREA_SCHEDULE_FALLBACK_BASE: ${MIREA_SCHEDULE_FALLBACK_BASE:-https://english.mirea.ru}
+      REQUEST_TIMEOUT: ${REQUEST_TIMEOUT:-12s}
+      SCHEDULE_CACHE_TTL: ${SCHEDULE_CACHE_TTL:-1h}
+    volumes:
+      - coredata:/data
+
+  events-api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.events
+    environment:
+      DATABASE_URL: postgresql+psycopg://pulse:${DB_PASSWORD:-pulse_local_demo}@db/pulse
+      PULSE_AUTH_ORIGIN: http://core-api:8094
+      PULSE_DEMO: "0"
+      PULSE_DEFAULT_POINTS: ${PULSE_DEFAULT_POINTS:-5}
+      PULSE_EVENT_FEEDS: ${PULSE_EVENT_FEEDS:-}
+      PULSE_CPU_ONLY: ${PULSE_CPU_ONLY:-1}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      STUDY_EMBED_MODEL: ${STUDY_EMBED_MODEL:-bge-m3}
+      STUDY_LLM_MODEL: ${STUDY_LLM_MODEL:-qwen2.5:3b}
+      STUDY_DISABLE_OLLAMA: ${STUDY_DISABLE_OLLAMA:-0}
+      STUDY_ENABLE_LLM: ${STUDY_ENABLE_LLM:-0}
+      MODEL_TIMEOUT: ${MODEL_TIMEOUT:-240}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy
+      core-api:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:${APP_PORT:-5195}:80"
+    depends_on:
+      - core-api
+      - events-api
+
 volumes:
-  data:
+  pgdata:
+  coredata:
