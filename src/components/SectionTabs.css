@@ -1,0 +1,95 @@
+.section-tabs {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+.section-tabs button {
+  position: relative;
+  min-height: 44px;
+  padding: 0 2px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ant-color-text-secondary);
+}
+.section-tabs button:is(:hover, [aria-selected=true]) {
+  color: var(--ant-color-link);
+}
+.section-tabs button[aria-selected=true]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.m-week-header-card .section-tabs {
+  margin: 0 16px 8px;
+  gap: 0;
+}
+.m-week-header-card .section-tabs button {flex: 1}
+.m-week-header-card:has(.section-tabs:last-child) {padding-bottom: 0}
+.section-tabs + .deadlines-block,
+.m-lessons-feed > .deadlines-block:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border: none;
+}
+.compact-roadmap-header:has(.section-tabs) {padding-bottom: 0}
+.compact-roadmap-header .section-tabs {margin: 4px 0 0;border: none}
+.compact-roadmap-content .study-embedded {margin: 0; border: 0}
+.compact-roadmap-content .study-embedded > .px-body {padding: 0}
+@media (max-width: 520px) {
+  .compact-roadmap-header .section-tabs {gap: 0}
+  .compact-roadmap-header .section-tabs button {flex: 1;font-size: 14px}
+}
+.deadlines-grid .journal-task {
+  padding: 0;
+  overflow: hidden;
+  cursor: default;
+  border-radius: 12px;
+}
+.journal-task button {
+  text-align: left;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  outline-offset: -3px;
+  overflow-wrap: anywhere;
+}
+.journal-task .journal-task-details {
+  padding: 12px 14px 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.journal-task-meta, .journal-task .journal-task-subject {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.journal-task-meta {flex-wrap: wrap}
+.journal-task .journal-task-subject {
+  padding: 6px 14px 10px;
+  min-height: 40px;
+  color: var(--ant-color-text-secondary);
+  font-size: 13px;
+}
+.journal-task-subject .anticon {font-size: 11px}
+.journal-task-subject:hover {color: var(--ant-color-link)}
+.journal-task-note {font-size: 12px;margin-top: 5px;color: var(--pulse-warning-text)}
+.compact-roadmap-heading .pulse-btn {flex: none}
+.compact-roadmap-content .compact-roadmap-metrics {margin-top: 0}
+.compact-roadmap-content .compact-roadmap-progress {margin: 12px 0 16px}
+.study-info summary {font-size: 13px; color: var(--ant-color-text-secondary);cursor: pointer}
+.study-info[open] summary {margin-bottom: 12px}
+.study-info .px-study-note {margin-top: 10px}

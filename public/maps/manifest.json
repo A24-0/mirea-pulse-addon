@@ -1,0 +1,30 @@
+[
+  {
+    "id": "v78",
+    "uuid": "019f9340-d2cc-7c8a-8472-2cbcc2dd3de3",
+    "title": "Вернадского 78",
+    "floorsCount": 5,
+    "defaultLayerId": "floor-2"
+  },
+  {
+    "id": "v86",
+    "uuid": "01a023a4-e394-7f10-a979-16f396473e1e",
+    "title": "Вернадского 86",
+    "floorsCount": 8,
+    "defaultLayerId": "floor-3"
+  },
+  {
+    "id": "mp1",
+    "uuid": "01a03908-99bd-767f-b170-aa2c1a650d61",
+    "title": "Малая Пироговская 1",
+    "floorsCount": 6,
+    "defaultLayerId": "floor-2"
+  },
+  {
+    "id": "s20",
+    "uuid": "01a038f2-df0e-7324-9c5a-73b1766851af",
+    "title": "Стромынка 20",
+    "floorsCount": 4,
+    "defaultLayerId": "floor-0"
+  }
+]

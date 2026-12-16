@@ -1,0 +1,52 @@
+.profile-awards {
+  border-top: 1px solid var(--ant-color-border-secondary);
+  margin-top: 14px;
+}
+.profile-awards button,
+.profile-awards li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.profile-awards button {
+  width: 100%;
+  padding: 14px 0 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: none;
+  cursor: pointer;
+}
+.profile-awards .anticon,
+.profile-awards-count,
+.profile-awards small {
+  color: var(--ant-color-text-secondary);
+}
+.profile-awards-count {
+  margin-left: auto;
+}
+.profile-awards button:hover,
+.profile-awards .anticon-check-circle {
+  color: var(--ant-color-link);
+}
+.profile-awards .anticon-down {
+  font-size: 11px;
+}
+.profile-awards [aria-expanded=true] .anticon-down {
+  transform: rotate(180deg);
+}
+.profile-awards ul {
+  padding: 0;
+  margin: 6px 0 0;
+}
+.profile-awards li {
+  padding: 10px 0;
+}
+.profile-awards li:last-child {
+  padding-bottom: 0;
+}
+.profile-awards small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+}

@@ -1,0 +1,21 @@
+node_modules
+dist
+.DS_Store
+*.local
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+backend/data/
+.env
+.env.*
+!.env.example
+backend/pulse-server
+backend/server
+test-results/
+playwright-report/
+.runtime/
+доки/
+правила/
+рабочая папка для разработки/
+тз/

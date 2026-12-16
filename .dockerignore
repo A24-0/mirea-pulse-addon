@@ -1,0 +1,27 @@
+.git
+.gitignore
+.DS_Store
+.env
+.env.*
+.runtime
+node_modules
+dist
+test-results
+playwright-report
+backend/.venv
+backend/.local
+backend/data
+backend/pulse-server
+backend/server
+**/__pycache__
+**/.ruff_cache
+**/.pytest_cache
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+доки
+правила
+рабочая папка для разработки
+тз
+.agents
