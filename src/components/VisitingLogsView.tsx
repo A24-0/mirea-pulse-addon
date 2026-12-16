@@ -240,7 +240,24 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
   const initialParts = selectedDate.split('-').map(Number);
   const [viewYear, setViewYear] = useState(initialParts[0] || 2026);
   const [viewMonth, setViewMonth] = useState((initialParts[1] || 12) - 1);
-  const [desktopCalendarOpen, setDesktopCalendarOpen] = useState(false);
+  const [desktopCalendarOpen, setDesktopCalendarOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('pulse_desktop_calendar_open') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleDesktopCalendar = () => {
+    setDesktopCalendarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('pulse_desktop_calendar_open', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [liquidCalendarOpen, setLiquidCalendarOpen] = useState(false);
   const [liquidOrigin, setLiquidOrigin] = useState<LiquidOrigin>({ x: 356, y: 28 });
   const events = useEventCalendar(go);
@@ -961,7 +978,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
               aria-expanded={desktopCalendarOpen}
               aria-controls="desktop-calendar"
               aria-label={desktopCalendarOpen ? 'Скрыть календарь' : 'Открыть календарь'}
-              onClick={() => setDesktopCalendarOpen(open => !open)}
+              onClick={toggleDesktopCalendar}
             >
               <CalendarOutlined />
               {desktopCalendarOpen ? 'Скрыть календарь' : 'Календарь'}
@@ -1097,7 +1114,7 @@ export const VisitingLogsView: React.FC<VisitingLogsViewProps> = ({
               <button
                 type="button"
                 className="desktop-day-current"
-                onClick={() => setDesktopCalendarOpen((open) => !open)}
+                onClick={toggleDesktopCalendar}
                 title={desktopCalendarOpen ? 'Скрыть календарь' : 'Открыть календарь'}
               >
                 <span className="desktop-day-title">{desktopDayLabel}</span>
